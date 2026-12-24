@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shelf Roulette</title>
+<meta name="claude:search" content="A slot-machine style random picker for a home collection of movies, TV shows and video games. You spin a reel framed as a theater screen with red curtains, a retro wood-grain TV, or a neon arcade cabinet, and it lands on something to watch or play. It also has a mood quiz, a lending library with barcode scanning, and a red-carpet lobby with searchlights.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +15,7 @@
 <meta name="theme-color" content="#0b0a1a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Tilt+Neon&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Tilt+Neon&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
   /* Premiere-night palette, matching the lobby: midnight theater, red carpet, marquee gold, neon pink */
   :root {
@@ -107,7 +108,7 @@
   .lobby.leaving { opacity: 0; transform: scale(1.06); pointer-events: none; }
   .lobby[hidden] { display: none; }
   /* searchlights: each beam pivots on a fixed lamp at the bottom and sweeps the sky, like a movie premiere */
-  .lobby .beam, .premiere .beam { position: absolute; bottom: 0; width: 0; height: 0; pointer-events: none; }
+  .lobby .beam, .premiere .beam { position: absolute; bottom: 0; width: 1px; height: 1px; pointer-events: none; }
   .lobby .beam.l, .premiere .beam.l { left: 14%; --c: 255,246,214; animation: sweepL 7s ease-in-out infinite alternate; }
   .lobby .beam.r, .premiere .beam.r { right: 14%; --c: 255,92,151; animation: sweepR 8s ease-in-out infinite alternate; }
   .lobby .beam::before, .premiere .beam::before { content: ""; position: absolute; left: -45vh; bottom: 0; width: 90vh; height: 130vh;
@@ -235,12 +236,12 @@
   .row .t { flex: 1; min-width: 0; font-weight: 700; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .f { flex: none; font-size: 0.82rem; color: rgba(241,239,232,0.6); }
   .payline {
-    position: absolute; left: var(--frame); right: var(--frame); top: calc(var(--frame) + var(--row-h) * 2); height: var(--row-h);
+    position: absolute; left: var(--frame); right: var(--frame); top: calc(var(--frame) + var(--top-extra, 0px) + var(--row-h) * 2); height: var(--row-h);
     border-top: 3px solid var(--neon); border-bottom: 3px solid var(--neon);
     background: rgba(255,92,151,0.10); pointer-events: none; border-radius: 4px;
   }
   .flapper {
-    position: absolute; right: -2px; top: calc(var(--frame) + var(--row-h) * 2.5); width: 0; height: 0;
+    position: absolute; right: -2px; top: calc(var(--frame) + var(--top-extra, 0px) + var(--row-h) * 2.5); width: 0; height: 0;
     border-top: 14px solid transparent; border-bottom: 14px solid transparent; border-right: 26px solid var(--neon);
     transform: translateY(-50%); transform-origin: 100% 50%; pointer-events: none;
     filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3));
@@ -361,6 +362,145 @@
   .scanline { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; background: #ff3b3b; box-shadow: 0 0 10px #ff3b3b; }
   .livebadge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: #ff6b6b; font-size: 0.8rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; }
   .scanview[data-off] .scanline, .scanview[data-off] .livebadge { display: none; }
+
+  /* ======================================================================
+     Scenes: the reel sits in a movie theater, a living-room TV, or an arcade cabinet.
+     No chasing bulbs here; small touches move instead. Epilepsy-safe mode and Reduce Motion stop them all.
+     ====================================================================== */
+  .cabinet .bulbs { display: none; }
+  .premiere .beam, .premiere .carpet { display: none; }
+  .scene { position: absolute; inset: 0; display: none; }
+  html[data-scene="movie"] .scene.movie, html[data-scene="tv"] .scene.tv, html[data-scene="game"] .scene.game { display: block; }
+  .marq, .deck { display: none; }
+  .glass { position: absolute; left: var(--frame); right: var(--frame); top: calc(var(--frame) + var(--top-extra, 0px)); height: calc(var(--row-h) * 5); pointer-events: none; border-radius: 4px; overflow: hidden; }
+
+  /* --- Movie: inside the theater --- */
+  .scene.movie { --cw: clamp(46px, 15vw, 230px);
+    background: radial-gradient(ellipse 60% 40% at 50% 30%, rgba(255,236,210,0.12), transparent 70%), linear-gradient(#1c070e, #0c0407 75%); }
+  .scene.movie .drape { position: absolute; top: 0; bottom: 0; width: var(--cw); animation: sway 9s ease-in-out infinite alternate; }
+  .scene.movie .drape.l { left: 0; transform-origin: 0 0; }
+  .scene.movie .drape.r { right: 0; transform-origin: 100% 0; animation-delay: -4s; }
+  .scene.movie .curtain { position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 25%, transparent 70%, rgba(0,0,0,0.55)),
+      repeating-linear-gradient(90deg, #4a0711 0, #86132a 12px, #bd2440 21px, #86132a 30px, #4a0711 42px); }
+  .scene.movie .drape.l .curtain { clip-path: polygon(0 0, 100% 0, 92% 28%, 55% 57%, 74% 100%, 0 100%); }
+  .scene.movie .drape.r .curtain { clip-path: polygon(0 0, 100% 0, 100% 100%, 26% 100%, 45% 57%, 8% 28%); }
+  .scene.movie .tie { position: absolute; top: 56%; width: calc(var(--cw) * 0.62); height: 8px; border-radius: 4px;
+    background: linear-gradient(#ffe08a, #b8860b); box-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+  .scene.movie .drape.l .tie { left: 0; } .scene.movie .drape.r .tie { right: 0; }
+  .scene.movie .valance { position: absolute; left: 0; right: 0; top: 0; height: 58px;
+    background: linear-gradient(#4f0913, #7e1226) top / 100% 20px no-repeat,
+      radial-gradient(ellipse 62px 38px at 50% 0, #a51c33 0 62%, #5e0b18 63% 74%, transparent 75%) 0 16px / 124px 42px repeat-x;
+    filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5)); }
+  .scene.movie .seats { position: absolute; left: 0; right: 0; bottom: 0; height: 74px;
+    background: radial-gradient(ellipse 34px 42px at 50% 100%, #040103 96%, transparent 100%) 0 100% / 84px 66px repeat-x,
+      radial-gradient(ellipse 32px 38px at 50% 100%, #12060b 96%, transparent 100%) 42px 100% / 84px 50px repeat-x; }
+  .scene.movie .mote { position: absolute; top: 18%; width: 3px; height: 3px; border-radius: 50%; background: rgba(255,240,215,0.6); animation: drift 14s linear infinite; }
+  @keyframes sway { from { transform: skewX(0deg); } to { transform: skewX(1.6deg); } }
+  @keyframes drift { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.8; } 85% { opacity: 0.8; } 100% { transform: translate(40px, 55vh); opacity: 0; } }
+  /* house lights dim when the reel lands */
+  .scene.movie::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 900ms ease; }
+  html.landed .scene.movie::after { opacity: 0.35; }
+
+  /* the movie screen: black masking with a gold proscenium trim, lit by the projector */
+  html[data-scene="movie"] .cabinet { --frame: 18px; border-radius: 6px; background: #0a0507;
+    box-shadow: 0 0 0 4px #c99a2e, 0 0 0 7px #5e1420, 0 0 60px rgba(255,236,210,0.18), 0 18px 40px rgba(0,0,0,0.7); }
+  html[data-scene="movie"] .glass { background: radial-gradient(ellipse at 50% 0%, rgba(255,240,220,0.10), transparent 60%); }
+  /* --- Show: the family-room TV --- */
+  .scene.tv { background:
+      radial-gradient(ellipse 50% 40% at 50% 34%, rgba(110,170,255,0.16), transparent 70%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 26px),
+      linear-gradient(#142630, #0c1820); }
+  .scene.tv .lampglow { position: absolute; left: -10%; top: -5%; width: 60vmax; height: 60vmax; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,184,100,0.26), transparent 60%); animation: breathe 6s ease-in-out infinite alternate; }
+  .scene.tv .lamp { position: absolute; left: 4%; bottom: 22%; width: 74px; height: 58vh; }
+  .scene.tv .lamp::before { content: ""; position: absolute; left: 0; top: 0; width: 74px; height: 50px; clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+    background: linear-gradient(#ffd79a, #e9a85a); box-shadow: 0 0 40px rgba(255,190,110,0.6); }
+  .scene.tv .lamp::after { content: ""; position: absolute; left: 35px; top: 50px; bottom: 0; width: 4px; background: #23160e; }
+  .scene.tv .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 22%;
+    background: linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.1) 40%, rgba(0,0,0,0.45)),
+      repeating-linear-gradient(90deg, #3a2417 0 110px, #26170e 110px 112px, #4a301e 112px 230px, #26170e 230px 232px); }
+  @keyframes breathe { from { opacity: 0.8; } to { opacity: 1; } }
+  html[data-scene="tv"] .cabinet { --frame: 24px; --screen: #0e1a17; --reel-bg: #0e1a17; margin-top: 66px; border-radius: 26px;
+    background: repeating-linear-gradient(92deg, rgba(0,0,0,0.10) 0 3px, transparent 3px 9px), linear-gradient(160deg, #8a5a33, #5e3a1f 55%, #452914);
+    box-shadow: 0 16px 32px rgba(0,0,0,0.55), inset 0 2px 0 rgba(255,255,255,0.18); }
+  html[data-scene="tv"] .window, html[data-scene="tv"] .glass { border-radius: 26px / 34px; }
+  html[data-scene="tv"] .window { box-shadow: 0 0 0 4px #15110e, 0 0 0 7px #3a2a1d; }
+  html[data-scene="tv"] .glass { background:
+      repeating-linear-gradient(rgba(0,0,0,0.2) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at 28% 18%, rgba(255,255,255,0.12), transparent 40%),
+      radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(0,0,0,0.6)); }
+  html[data-scene="tv"] .cabinet::before { content: ""; position: absolute; left: 50%; top: -66px; width: 190px; height: 66px; transform: translateX(-50%);
+    background: linear-gradient(to top right, transparent calc(50% - 2px), #c2c2cc calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 2px)) left / 50% 100% no-repeat,
+      linear-gradient(to top left, transparent calc(50% - 2px), #c2c2cc calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 2px)) right / 50% 100% no-repeat; }
+  html[data-scene="tv"] .cabinet::after { content: ""; position: absolute; left: 50%; top: -14px; width: 64px; height: 16px; transform: translateX(-50%); background: #2b2b30; border-radius: 40px 40px 3px 3px; }
+  html[data-scene="tv"] .tvdeck { display: flex; align-items: center; gap: 14px; height: 44px; margin-top: 14px; padding: 0 4px; }
+  .tvdeck .grille { flex: 1; height: 30px; border-radius: 6px; background: repeating-linear-gradient(90deg, #22140a 0 3px, #6a4528 3px 7px); }
+  .tvdeck .knob { width: 34px; height: 34px; border-radius: 50%; position: relative; background: radial-gradient(circle at 35% 30%, #f4f1ea, #9a958c 55%, #4a4640); box-shadow: 0 2px 3px rgba(0,0,0,0.5); transition: transform 600ms ease; }
+  .tvdeck .knob::after { content: ""; position: absolute; left: 15px; top: 3px; width: 4px; height: 11px; border-radius: 2px; background: #3a2a1d; }
+  .tvdeck .led { width: 9px; height: 9px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 8px #ff3b3b; }
+  html.spinning .tvdeck .knob.ch { animation: dial 1.2s steps(12) infinite; }
+  html.spinning .tvdeck .led { animation: pulse 700ms ease-in-out infinite alternate; }
+  @keyframes dial { to { transform: rotate(360deg); } }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.35; } }
+  /* channel static for a moment when a spin starts, and a CRT warm-up when you switch to shows */
+  .glass::after { content: ""; position: absolute; inset: -20px; opacity: 0; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .glass.static::after { opacity: 0.38; animation: snow 160ms steps(3) infinite; }
+  @keyframes snow { 0% { transform: translate(0, 0); } 33% { transform: translate(-12px, 7px); } 66% { transform: translate(9px, -10px); } 100% { transform: translate(0, 0); } }
+  html[data-scene="tv"] .window.warmup { animation: warmup 650ms ease-out; }
+  @keyframes warmup { 0% { transform: scale(1, 0.02); filter: brightness(3); } 55% { transform: scale(1, 1); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+
+  /* --- Game: an arcade cabinet --- */
+  .scene.game { background: radial-gradient(ellipse 80% 40% at 50% 62%, rgba(255,40,190,0.22), transparent 70%), linear-gradient(#07030f, #120624 60%, #07030f); }
+  .scene.game .grid { position: absolute; left: -50%; right: -50%; bottom: -12%; height: 55%;
+    background: repeating-linear-gradient(90deg, rgba(255,60,200,0.5) 0 2px, transparent 2px 70px), repeating-linear-gradient(0deg, rgba(60,220,255,0.45) 0 2px, transparent 2px 60px);
+    transform: perspective(380px) rotateX(62deg); transform-origin: 50% 0;
+    -webkit-mask-image: linear-gradient(transparent, #000 40%); mask-image: linear-gradient(transparent, #000 40%);
+    animation: roll 2.4s linear infinite; }
+  @keyframes roll { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 0 60px; } }
+  .scene.game .cab { position: absolute; bottom: 14%; width: 150px; height: 330px; border-radius: 10px 10px 4px 4px; background: #0b0614; box-shadow: 0 0 0 2px rgba(255,255,255,0.05); }
+  .scene.game .cab::before { content: ""; position: absolute; left: 18px; right: 18px; top: 66px; height: 104px; border-radius: 6px; background: radial-gradient(ellipse, rgba(60,220,255,0.35), rgba(20,10,40,0.9)); animation: breathe 3s ease-in-out infinite alternate; }
+  .scene.game .cab::after { content: ""; position: absolute; left: 12px; right: 12px; top: 14px; height: 36px; border-radius: 4px; background: linear-gradient(90deg, rgba(255,60,200,0.5), rgba(255,200,60,0.5)); }
+  .scene.game .cab.l { left: 3%; } .scene.game .cab.r { right: 3%; } .scene.game .cab.r::before { animation-delay: -1.5s; }
+  @media (max-width: 900px) { .scene.game .cab, .scene.tv .lamp { display: none; } }
+  html[data-scene="game"] .cabinet { --marq-h: 58px; --top-extra: calc(var(--marq-h) + 11px); --screen: #05040b; --reel-bg: #05040b; border-radius: 14px 14px 8px 8px;
+    background: linear-gradient(135deg, rgba(255,60,200,0.2) 0 12%, transparent 12% 20%, rgba(60,220,255,0.2) 20% 28%, transparent 28%), linear-gradient(#1b0f2e, #0d0718);
+    box-shadow: 0 0 0 3px #29e6ff, 0 0 22px rgba(41,230,255,0.4), 0 16px 30px rgba(0,0,0,0.6); }
+  html[data-scene="game"] .marq { display: flex; align-items: center; justify-content: center; height: var(--marq-h); margin-bottom: 11px; border-radius: 8px; overflow: hidden; position: relative;
+    background: radial-gradient(ellipse at 50% 130%, rgba(255,60,200,0.55), transparent 70%), linear-gradient(#2a0b40, #12051f); border: 2px solid rgba(255,255,255,0.18); }
+  .marq span { font-family: "Press Start 2P", var(--display); font-size: clamp(11px, 3.2vw, 18px); color: #ffe45c; text-shadow: 0 0 6px #ff3cc8, 3px 3px 0 #ff3cc8; white-space: nowrap; }
+  .marq::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.28), transparent); animation: shine 4.5s ease-in-out infinite; }
+  @keyframes shine { 0%, 60% { left: -60%; } 100% { left: 120%; } }
+  html[data-scene="game"] .glass { background: repeating-linear-gradient(rgba(0,0,0,0.28) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(0,0,0,0.55)); }
+  html[data-scene="game"] .cpanel { display: flex; align-items: center; justify-content: center; gap: 16px; height: 60px; margin-top: 11px; border-radius: 8px;
+    background: linear-gradient(#2c1546, #140a24); border-top: 2px solid rgba(255,255,255,0.15); }
+  .cpanel .stick { position: relative; width: 34px; height: 44px; transform-origin: 50% 100%; }
+  .cpanel .stick::before { content: ""; position: absolute; left: 15px; bottom: 4px; width: 4px; height: 24px; background: linear-gradient(90deg, #888, #eee, #888); }
+  .cpanel .stick::after { content: ""; position: absolute; left: 4px; top: 0; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a9a, #e0102f 55%, #7a0016); }
+  .cpanel .abtn { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.35), 0 2px 0 rgba(0,0,0,0.5); transition: filter 120ms; }
+  .cpanel .a { background: #ff2d55; } .cpanel .b { background: #ffd23f; } .cpanel .c { background: #2fd6ff; }
+  .cpanel .coin { font-family: "Press Start 2P", monospace; font-size: 9px; color: #ffb347; padding: 6px 5px; border: 2px solid #5a3a10; border-radius: 3px; text-shadow: 0 0 6px #ff8a00; animation: breathe 1.6s ease-in-out infinite alternate; }
+  html.spinning .cpanel .stick { animation: wiggle 260ms ease-in-out infinite alternate; }
+  html.landed .cpanel .abtn { filter: brightness(1.7) drop-shadow(0 0 6px currentColor); }
+  html.landed .cpanel .a { animation: tap 300ms ease 2; } html.landed .cpanel .b { animation: tap 300ms ease 100ms 2; } html.landed .cpanel .c { animation: tap 300ms ease 200ms 2; }
+  @keyframes wiggle { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+  @keyframes tap { 50% { transform: translateY(2px) scale(0.92); } }
+  html[data-scene="game"] .spin { font-family: "Press Start 2P", var(--display); font-size: 0.9rem; letter-spacing: 0; background: #ff2d55; border-radius: 999px; box-shadow: 0 5px 0 #8a0020, 0 0 18px rgba(255,45,85,0.45); }
+
+  /* nothing moves in epilepsy-safe mode or with Reduce Motion */
+  .calm .scene *, .calm .scene::after, .calm .marq::after, .calm .cpanel *, .calm .tvdeck *, .calm .glass::after, .calm .window.warmup { animation: none !important; }
+  .calm .glass.static::after { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .scene *, .marq::after, .cpanel *, .tvdeck *, .glass::after, .window.warmup { animation: none !important; }
+  }
+  .prizemood { margin: 0 0 0.6rem; text-align: left; font-size: 0.92rem; font-weight: 700; color: #ff9dc2; }
+  .holidayrow { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0 0.7rem; }
+  .holidayrow:empty { display: none; }
+  .holidaybtn[aria-pressed="true"] { background: var(--neon); border-color: var(--neon); color: #1a0a12; }
+  .qsrc { margin: -0.4rem 0 0.8rem; font-size: 0.85rem; font-style: italic; color: var(--muted); }
+  .appver { margin: 1rem 0 0; text-align: center; font-size: 0.82rem; color: var(--muted); }
+  .appver a { color: inherit; }
   .gearwrap { position: relative; }
   .gearBtn { font-size: 1.25rem; line-height: 1; padding: 0.55rem 0.7rem; }
   .settings { position: absolute; z-index: 30; right: 0; bottom: calc(100% + 10px); width: min(20rem, calc(100vw - 32px));
@@ -533,6 +673,7 @@
     </details>
     <details class="fold">
       <summary id="genreHeading">Genres in the reel</summary>
+      <div class="holidayrow" id="holidayRow" role="group" aria-label="Holidays"></div>
       <div class="chips" id="genreChips" role="group" aria-labelledby="genreHeading"></div>
       <div class="chip-tools">
         <button type="button" class="link" id="genresOn">Turn all on</button>
@@ -558,6 +699,7 @@
       <button type="button" class="btn" id="resetData">Restore built-in list</button>
       <p class="status" id="dataStatus"></p>
     </details>
+    <p class="appver">Shelf Roulette <span id="appVersion"></span> · <a href="https://github.com/wilwash3r3/ShelfRoulette/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a></p>
   </div>
 </div>
 <div class="sheet" id="taggerPop" role="dialog" aria-modal="true" aria-labelledby="taggerTitle" hidden>
@@ -656,6 +798,7 @@
         <p class="qkicker" id="prizeKicker">Tonight's pick</p>
         <button type="button" class="qclose" id="prizeClose" aria-label="Close">×</button>
       </div>
+      <p class="prizemood" id="prizeMood" hidden></p>
       <section class="result" aria-live="polite" id="result"></section>
     </div>
   </div>
@@ -672,7 +815,11 @@
     </div>
   </div>
 </div>
-<div class="premiere" aria-hidden="true"><div class="beam l"></div><div class="beam r"></div><div class="carpet"></div><div id="stageFlashes"></div></div>
+<div class="premiere" aria-hidden="true"><div class="beam l"></div><div class="beam r"></div><div class="carpet"></div>
+  <div class="scene movie"><i class="mote" style="left:30%;animation-delay:-2s;animation-duration:15s"></i><i class="mote" style="left:42%;animation-delay:-7s;animation-duration:18s"></i><i class="mote" style="left:55%;animation-delay:-4s;animation-duration:13s"></i><i class="mote" style="left:63%;animation-delay:-11s;animation-duration:17s"></i><i class="mote" style="left:48%;animation-delay:-9s;animation-duration:20s"></i><i class="mote" style="left:37%;animation-delay:-13s;animation-duration:16s"></i><i class="mote" style="left:68%;animation-delay:-1s;animation-duration:19s"></i><div class="drape l"><div class="curtain"></div><div class="tie"></div></div><div class="drape r"><div class="curtain"></div><div class="tie"></div></div><div class="valance"></div><div class="seats"></div></div>
+  <div class="scene tv"><div class="lampglow"></div><div class="lamp"></div><div class="floor"></div></div>
+  <div class="scene game"><div class="grid"></div><div class="cab l"></div><div class="cab r"></div></div>
+  <div id="stageFlashes"></div></div>
 <div class="wrap">
   <header class="top">
     <h1 class="brand"><span class="visually-hidden">Shelf Roulette</span><span class="plate neon" aria-hidden="true"><span class="tube pink">Shel<b class="flicker">f</b></span> <span class="tube gold">Roulette</span></span><small>Can't decide? Let the wheel pick.</small></h1>
@@ -691,9 +838,13 @@
     <section aria-label="Picker">
       <div class="cabinet">
         <div class="bulbs" id="bulbs" aria-hidden="true"></div>
+        <div class="marq" aria-hidden="true"><span>SHELF ROULETTE</span></div>
         <div class="window" id="window">
           <ul class="strip" id="strip" aria-hidden="true"></ul>
         </div>
+        <div class="glass" id="glass" aria-hidden="true"></div>
+        <div class="deck tvdeck" aria-hidden="true"><span class="grille"></span><span class="knob ch"></span><span class="knob"></span><span class="led"></span></div>
+        <div class="deck cpanel" aria-hidden="true"><span class="stick"></span><span class="abtn a"></span><span class="abtn b"></span><span class="abtn c"></span><span class="coin">1 CREDIT</span></div>
         <div class="payline" aria-hidden="true"></div>
         <div class="flapper" id="flapper" aria-hidden="true"></div>
       </div>
@@ -782,7 +933,17 @@ const SHEET = {
   // ---------- Safe storage ----------
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
+  // Version: bump with every release and add a matching entry to CHANGELOG.md
+  const APP_VERSION = "0.5.0";
   const saved = load();
+  // Holidays: which titles belong to which holiday (a title can have two, like The Nightmare Before Christmas).
+  // They show up as their own genres, so you can spin just Christmas or just Halloween.
+  const HOLIDAYS = {"rudolph the red-nosed reindeer": ["Christmas"], "a very harold & kumar christmas": ["Christmas"], "the polar express": ["Christmas"], "elf": ["Christmas"], "dr. seuss' how the grinch stole christmas (2000)": ["Christmas"], "holiday tv classics": ["Christmas"], "the nightmare before christmas": ["Christmas", "Halloween", "Easter", "Thanksgiving", "Valentine's Day", "St. Patrick's Day", "Fourth of July"], "a christmas without snow": ["Christmas"], "little house on the prairie: christmas at plum creek & the creeper of walnut grove": ["Christmas"], "christmas treats: 9 tv classics": ["Christmas"], "will vinton's claymation christmas": ["Christmas"], "classic christmas favorites": ["Christmas"], "holiday family collection": ["Christmas"], "the santa clause 2": ["Christmas"], "national lampoon's christmas vacation": ["Christmas"], "christmas with the kranks": ["Christmas"], "scrooged": ["Christmas"], "black christmas (2006)": ["Christmas"], "krampus": ["Christmas"], "home alone": ["Christmas"], "gremlins": ["Christmas"], "batman returns": ["Christmas"], "jack frost (1998)": ["Christmas"], "terrifier 3": ["Christmas"], "terrifier: art attack collection (1–3)": ["Christmas", "Halloween"], "halloween (1978)": ["Halloween"], "halloween (2018)": ["Halloween"], "halloween ii": ["Halloween"], "trick 'r treat": ["Halloween"], "hocus pocus": ["Halloween"], "killer eye: halloween haunt": ["Halloween"], "weedjies! halloween night": ["Halloween"], "scooby-doo and the headless horseman of halloween": ["Halloween"], "terrifier": ["Halloween"], "terrifier 2": ["Halloween"], "ghostbusters ii": ["New Year's"], "the poseidon adventure": ["New Year's"], "leprechaun 7-film collection": ["St. Patrick's Day"], "groundhog day": ["Groundhog Day"]};
+  // Holiday episodes inside the shows you own: [show, season, episode (null if unsure), episode title, holiday].
+  // They only join the reel when you pick "Just Christmas", "Just Halloween" and so on.
+  const HOLIDAY_EPISODES = [["The Simpsons", 1, 1, "Simpsons Roasting on an Open Fire", "Christmas"], ["The Simpsons", 2, 3, "Treehouse of Horror", "Halloween"], ["The Simpsons", 2, 7, "Bart vs. Thanksgiving", "Thanksgiving"], ["The Simpsons", 4, 5, "Treehouse of Horror III", "Halloween"], ["The Simpsons", 5, 5, "Treehouse of Horror IV", "Halloween"], ["The Simpsons", 6, 6, "Treehouse of Horror V", "Halloween"], ["Home Improvement", 3, 12, "'Twas the Blight Before Christmas", "Christmas"], ["Roseanne", 2, 7, "BOO!", "Halloween"], ["Roseanne", 2, 9, "We Gather Together", "Thanksgiving"], ["That '70s Show", 4, 12, "An Eric Forman Christmas", "Christmas"], ["Married... with Children", 2, 13, "You Better Watch Out", "Christmas"], ["King of the Hill", 2, null, "Hilloween", "Halloween"], ["King of the Hill", 2, 11, "The Unbearable Blindness of Laying", "Christmas"], ["Rick and Morty", 4, null, "Rattlestar Ricklactica", "Christmas"], ["Rick and Morty", 6, 10, "Ricktional Mortpoon's Rickmas Mortcation", "Christmas"], ["Buffy the Vampire Slayer", 2, 6, "Halloween", "Halloween"], ["Buffy the Vampire Slayer", 3, 10, "Amends", "Christmas"], ["Buffy the Vampire Slayer", 4, 4, "Fear, Itself", "Halloween"], ["Buffy the Vampire Slayer", 4, 8, "Pangs", "Thanksgiving"], ["American Horror Story: Murder House", 1, 4, "Halloween (Part 1)", "Halloween"], ["American Horror Story: Murder House", 1, 5, "Halloween (Part 2)", "Halloween"], ["American Horror Story: Asylum", 2, 8, "Unholy Night", "Christmas"], ["American Horror Story: Freak Show", 4, 3, "Edward Mordrake (Part 1)", "Halloween"], ["American Horror Story: Freak Show", 4, 4, "Edward Mordrake (Part 2)", "Halloween"], ["Tales from the Crypt", 1, 2, "And All Through the House", "Christmas"], ["Futurama", 2, 4, "Xmas Story", "Christmas"], ["Frasier", 1, 12, "Miracle on Third or Fourth Street", "Christmas"], ["Bewitched (TV Series)", 1, 7, "The Witches Are Out", "Halloween"], ["Bewitched (TV Series)", 1, 15, "A Vision of Sugar Plums", "Christmas"], ["Will Vinton's Claymation Christmas", null, null, "Claymation Comedy of Horrors", "Halloween"], ["Will Vinton's Claymation Christmas", null, null, "Claymation Easter", "Easter"]];
+  let episodeItems = [];
+  const HOLIDAY_ICON = { "Christmas": "🎄", "Halloween": "🎃", "Thanksgiving": "🦃", "New Year's": "🥂", "Valentine's Day": "💘", "St. Patrick's Day": "☘️", "Easter": "🐣", "Fourth of July": "🎆", "Groundhog Day": "⏰", "Holiday": "🎁" };
   // ---------- Library: loans, barcodes and titles added by scanning (kept apart from the reel settings) ----------
   const LIB = "shelfRoulette.library.v1";
   function freshLib() { return { loans: {}, back: {}, history: [], upc: {}, names: {}, added: [], updatedAt: 0 }; }
@@ -803,6 +964,7 @@ const SHEET = {
   }
   // Who has it: an app loan wins; otherwise the spreadsheet's "Loaned out", unless it was checked back in here
   function loanOf(i) {
+    if (i.parent) { const p = items.find(x => x.id === i.parent); return p ? loanOf(p) : null; }   // an episode is out when its show is
     const l = lib.loans[i.id]; if (l) return l;
     if (i.sheetOut && !lib.back[i.id]) return { to: "", out: 0, sheet: true };
     return null;
@@ -934,10 +1096,30 @@ const SHEET = {
   let data = { c: saved.c || BUILTIN.c, g: saved.g || BUILTIN.g, d: saved.d || BUILTIN_D };
   let items = [];
   function addedRows(k) { return lib.added.filter(a => a.k === k).map(a => a.row); }
-  function rebuildItems() { items = normalizeCollection(data.c.concat(data.d || [], addedRows("c"))).concat(normalizeGames(data.g.concat(addedRows("g")))); }
+  function rebuildItems() {
+    items = normalizeCollection(data.c.concat(data.d || [], addedRows("c"))).concat(normalizeGames(data.g.concat(addedRows("g"))));
+    // swap the catch-all "Holiday" genre for the specific holiday, and add holidays to titles that are set on one
+    items.forEach(i => {
+      if (i.kind === "game") return;
+      const h = HOLIDAYS[i.title.toLowerCase()] || [];
+      if (!h.length) return;
+      const g = i.genres.filter(x => x !== "Holiday" && x !== "Unsorted");
+      h.forEach(x => { if (!g.includes(x)) g.push(x); });
+      i.genres = g; i.holidays = h;
+    });
+    // holiday episodes become their own picks, found on the same shelf as their show
+    episodeItems = [];
+    HOLIDAY_EPISODES.forEach(([show, s, e, name, h]) => {
+      const p = items.find(i => i.kind === "tv" && i.title === show); if (!p) return;
+      episodeItems.push({ id: `tv|ep|${show.toLowerCase()}|${s}|${e || name.toLowerCase()}`, kind: "tv", title: `${show}: “${name}”`,
+        formats: p.formats, locs: p.locs, genres: [h], holidays: [h], desc: "", edition: "", set: "", parent: p.id,
+        episode: { show, season: s, ep: e, name } });
+    });
+  }
   rebuildItems();
 
   let mode = saved.mode || "movie";
+  document.documentElement.dataset.scene = mode;
   const off = { movie: new Set(saved.off?.movie || []), tv: new Set(saved.off?.tv || []), game: new Set(saved.off?.game || []) };
   const offGenre = { movie: new Set(saved.offGenre?.movie || []), tv: new Set(saved.offGenre?.tv || []), game: new Set(saved.offGenre?.game || []) };
   const skipped = new Set();
@@ -984,7 +1166,10 @@ const SHEET = {
       const inMood = items.filter(i => i.kind === m && ids.has(i.id) && !skipped.has(i.id) && !loanOf(i) && i.formats.some(f => !off[m].has(f)));
       if (inMood.length) return inMood;
     }
-    return items.filter(i => i.kind === m && !skipped.has(i.id) && !loanOf(i) && i.genres.some(g => !offGenre[m].has(g)) && i.formats.some(f => !off[m].has(f)) && passesNotes(i));
+    // holiday episodes only spin when the reel is set to holidays only ("Just Christmas" and so on)
+    const on = genresFor(m).map(x => x[0]).filter(g => !offGenre[m].has(g));
+    const list = on.length && on.every(g => HOLIDAY_ICON[g]) ? items.concat(episodeItems) : items;
+    return list.filter(i => i.kind === m && !skipped.has(i.id) && !loanOf(i) && i.genres.some(g => !offGenre[m].has(g)) && i.formats.some(f => !off[m].has(f)) && passesNotes(i));
   }
   function pool(m = mode) {
     const base = basePool(m);
@@ -1238,6 +1423,9 @@ const SHEET = {
     document.querySelectorAll(".row.win").forEach(r => r.classList.remove("win"));
 
     spinning = true; lockUI(true);
+    document.documentElement.classList.remove("landed"); document.documentElement.classList.add("spinning");
+    // changing channels: a moment of static on the TV
+    if (mode === "tv" && !quiet()) { const g = document.getElementById("glass"); g.classList.add("static"); setTimeout(() => g.classList.remove("static"), 420); }
     if (audio && audio.state === "suspended") audio.resume();
 
     if (quiet()) { pos = land; place(); finish(winner, land); return; }
@@ -1266,6 +1454,8 @@ const SHEET = {
 
   function finish(winner, land) {
     spinning = false; lockUI(false);
+    document.documentElement.classList.remove("spinning"); document.documentElement.classList.add("landed");
+    clearTimeout(finish.landT); finish.landT = setTimeout(() => document.documentElement.classList.remove("landed"), 2600);
     // Trim the strip so the next spin starts from what's on screen
     strip = strip.slice(land - CENTER, land + CENTER + 1);
     pos = CENTER; renderStrip();
@@ -1417,6 +1607,10 @@ const SHEET = {
   const prizePop = document.getElementById("prizePop");
   function openPrize(kicker) {
     document.getElementById("prizeKicker").textContent = kicker || "Tonight's pick";
+    // when a mood is on, the prize says which genres it was leaning toward
+    const pm = document.getElementById("prizeMood"), on = mood && mood.mode === mode;
+    pm.hidden = !on;
+    if (on) pm.textContent = "🔮 Mood: " + (mood.leaning.length ? mood.leaning.join(", ") : "a bit of everything");
     prizePop.hidden = false; document.body.style.overflow = "hidden";
     prizePop.focus({ preventScroll: true });
   }
@@ -1452,6 +1646,7 @@ const SHEET = {
     const h = document.createElement("p"); h.className = "pick-title"; h.textContent = item.title;
     const facts = document.createElement("ul"); facts.className = "facts";
     const add = txt => { if (!txt) return; const li = document.createElement("li"); li.textContent = txt; facts.appendChild(li); };
+    if (item.episode) add(item.episode.season ? `${item.episode.show} · Season ${item.episode.season}` + (item.episode.ep ? `, episode ${item.episode.ep}` : "") : `On the ${item.episode.show} disc`);
     add(item.formats.join(" + "));
     const shownGenres = item.genres.filter(g => g !== "Unsorted");
     if (shownGenres.length) add(shownGenres.join(" / "));
@@ -1553,20 +1748,34 @@ const SHEET = {
     }
   }
   const GENRE_ORDER = {
-    movie: ["Action", "Comedy", "Drama", "Romance", "Thriller & Crime", "Horror", "Sci-Fi & Fantasy", "Western", "Family", "Animation", "Holiday", "Music & Docs", "Other", "Unsorted"],
-    tv: ["Comedy", "Drama", "Crime", "Horror", "Sci-Fi & Fantasy", "Western", "Animation", "Anime", "Kids & Family", "Holiday", "Other", "Unsorted"],
+    movie: ["Action", "Comedy", "Drama", "Romance", "Thriller & Crime", "Horror", "Sci-Fi & Fantasy", "Western", "Family", "Animation", "Music & Docs", "Christmas", "Halloween", "Thanksgiving", "New Year's", "Valentine's Day", "St. Patrick's Day", "Easter", "Fourth of July", "Groundhog Day", "Holiday", "Other", "Unsorted"],
+    tv: ["Comedy", "Drama", "Crime", "Horror", "Sci-Fi & Fantasy", "Western", "Animation", "Anime", "Kids & Family", "Christmas", "Halloween", "Thanksgiving", "New Year's", "Valentine's Day", "St. Patrick's Day", "Easter", "Fourth of July", "Groundhog Day", "Holiday", "Other", "Unsorted"],
     game: ["Platformer", "Action & Adventure", "RPG", "Shooter", "Fighting & Beat 'em up", "Horror", "Party & Puzzle", "Sports, Racing & Fitness",
       "Life Sim & Strategy", "Retro Collections", "Arcade Classics", "Other", "Unsorted"]
   };
   const genreEl = document.getElementById("genreChips");
   function genresFor(m) {
     const count = new Map();
-    items.filter(i => i.kind === m).forEach(i => i.genres.forEach(g => count.set(g, (count.get(g) || 0) + 1)));
+    items.concat(episodeItems).filter(i => i.kind === m).forEach(i => i.genres.forEach(g => count.set(g, (count.get(g) || 0) + 1)));
     const order = GENRE_ORDER[m];
     return [...count.entries()].sort((a, b) => (order.indexOf(a[0]) + 1 || 98) - (order.indexOf(b[0]) + 1 || 98));
   }
   function renderGenres() {
     genreEl.replaceChildren();
+    // one tap to spin just one holiday
+    const hr = document.getElementById("holidayRow"); hr.replaceChildren();
+    const all = genresFor(mode).map(([g]) => g);
+    all.filter(g => HOLIDAY_ICON[g]).forEach(h => {
+      const only = all.every(g => g === h ? !offGenre[mode].has(g) : offGenre[mode].has(g));
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn holidaybtn";
+      b.setAttribute("aria-pressed", String(only));
+      b.textContent = `${HOLIDAY_ICON[h]} Just ${h}`;
+      b.addEventListener("click", () => {
+        if (only) offGenre[mode].clear(); else { offGenre[mode] = new Set(all.filter(g => g !== h)); }
+        cancelCharge(); persist(); renderGenres(); updatePool(); idleReel();
+      });
+      hr.appendChild(b);
+    });
     for (const [g, n] of genresFor(mode)) {
       const b = document.createElement("button"); b.type = "button"; b.className = "chip";
       b.setAttribute("aria-pressed", String(!offGenre[mode].has(g)));
@@ -1610,7 +1819,11 @@ const SHEET = {
 
   // ---------- Modes ----------
   function setMode(m) {
+    const changed = m !== mode || !document.documentElement.dataset.scene;
     mode = m;
+    document.documentElement.dataset.scene = m;
+    // the TV warms up when you switch to shows
+    if (changed && m === "tv" && !quiet()) { const w = document.getElementById("window"); w.classList.remove("warmup"); void w.offsetWidth; w.classList.add("warmup"); setTimeout(() => w.classList.remove("warmup"), 700); }
     document.querySelectorAll(".modes button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
     cancelCharge();
     spinLabel = m === "game" ? "Spin for a game" : m === "tv" ? "Spin for a show" : "Spin for a movie";
@@ -2020,6 +2233,74 @@ const SHEET = {
       { label: "A desert sunset", w: { Western: 2.5, Drama: 1, Romance: 1 } },
       { label: "Fireworks", w: { Action: 1.5, Comedy: 1.5, "Party & Puzzle": 1.5, Holiday: 1 } } ] }
   ];
+  // Questions borrowed from famous lines. One shows up in every quiz. An answer with "nod" gives a little boost
+  // to the title the line comes from, if it's on your shelf.
+  const QUOTES = [
+    { id: "witch", src: "The Wizard of Oz", q: "Are you a good witch or a bad witch?", a: [
+      { label: "Good witch", w: { Family: 2, Comedy: 1, Romance: 1, Animation: 1, Platformer: 1.5, "Party & Puzzle": 1 }, nod: "wizard of oz" },
+      { label: "Bad witch", w: { Horror: 2, "Thriller & Crime": 1.5, Comedy: 0.5, Shooter: 1 } },
+      { label: "Just here for the flying monkeys", w: { "Sci-Fi & Fantasy": 2, Comedy: 1, "Action & Adventure": 1.5 } } ] },
+    { id: "pill", src: "The Matrix", q: "Red pill or blue pill?", a: [
+      { label: "Red pill", w: { "Sci-Fi & Fantasy": 2.5, "Thriller & Crime": 1.5, Action: 1, RPG: 1.5, Shooter: 1 }, seen: -1, nod: "matrix" },
+      { label: "Blue pill", w: { Comedy: 1.5, Family: 1, "Party & Puzzle": 1, "Life Sim & Strategy": 1.5 }, seen: 2, nost: 1 },
+      { label: "Both. Let's see what happens", w: { Comedy: 1.5, Horror: 1, "Sci-Fi & Fantasy": 1 } } ] },
+    { id: "lunch", src: "Chrono Trigger", q: "A stranger's lunch is sitting unattended at the fair. Do you eat it?", a: [
+      { label: "Obviously. Free lunch", w: { Comedy: 2, "Thriller & Crime": 1, RPG: 1 } },
+      { label: "No. That'll come up at my trial", w: { RPG: 2, Drama: 1.5, "Thriller & Crime": 1, "Sci-Fi & Fantasy": 1 }, nod: "chrono trigger", nost: 1 },
+      { label: "I leave a passive-aggressive note", w: { Comedy: 2, "Party & Puzzle": 1.5 } } ] },
+    { id: "callwho", src: "Ghostbusters", q: "Something strange in the neighborhood. Who you gonna call?", a: [
+      { label: "Ghostbusters!", w: { Comedy: 1.5, "Sci-Fi & Fantasy": 1.5, Animation: 1 }, nost: 1.5, nod: "ghostbusters" },
+      { label: "Nobody. I handle it myself", w: { Action: 2, Horror: 1, "Action & Adventure": 1.5, Shooter: 1 } },
+      { label: "My mom", w: { Family: 2, Comedy: 1 }, seen: 1 } ] },
+    { id: "lucky", src: "Dirty Harry", q: "You've got to ask yourself one question: do you feel lucky?", a: [
+      { label: "Well, do ya, punk?", w: { Action: 2, Western: 1.5, "Thriller & Crime": 1, Shooter: 1.5 }, nod: "dirty harry" },
+      { label: "Not especially", w: { Drama: 1.5, Comedy: 1 }, seen: 1 },
+      { label: "Lucky enough to spin this thing", w: { Comedy: 1, "Party & Puzzle": 1.5 }, seen: -0.5 } ] },
+    { id: "johnny", src: "The Shining", q: "Here's Johnny! Someone's chopping through the door. You…", a: [
+      { label: "Hide in the bathroom", w: { Horror: 3 }, nod: "shining" },
+      { label: "Grab an axe of my own", w: { Action: 2, Horror: 1, "Fighting & Beat 'em up": 1.5 } },
+      { label: "Order a pizza and wait it out", w: { Comedy: 2, Family: 0.5, "Party & Puzzle": 1 } } ] },
+    { id: "alone", src: "The Legend of Zelda", q: "It's dangerous to go alone! Take this:", a: [
+      { label: "A sword", w: { "Action & Adventure": 2.5, RPG: 1.5, Action: 1.5, "Sci-Fi & Fantasy": 1 }, nod: "zelda" },
+      { label: "A snack", w: { Comedy: 1.5, Family: 1, "Party & Puzzle": 1 }, seen: 0.5 },
+      { label: "A friend", w: { "Party & Puzzle": 2, Family: 1, Romance: 1, Comedy: 1 } } ] },
+    { id: "snowman", src: "Frozen", q: "Do you want to build a snowman?", a: [
+      { label: "Yes!", w: { Family: 2, Animation: 2, Holiday: 1, Platformer: 1 }, nod: "frozen" },
+      { label: "Go away, Anna", w: { Drama: 1.5, "Thriller & Crime": 1, Horror: 0.5 } },
+      { label: "Only if it comes to life and terrorizes the town", w: { Horror: 2, Comedy: 1.5 } } ] },
+    { id: "chocolates", src: "Forrest Gump", q: "Life is like a box of chocolates. Which one do you grab?", a: [
+      { label: "The one I always get", w: { Comedy: 1, Drama: 1 }, seen: 2, nost: 1.5, nod: "forrest gump" },
+      { label: "The mystery one", w: { "Thriller & Crime": 1.5, "Sci-Fi & Fantasy": 1 }, hard: "unseen" },
+      { label: "The whole box", w: { Action: 1, Comedy: 1.5, "Party & Puzzle": 1 } } ] },
+    { id: "scary", src: "Scream", q: "Do you like scary movies?", a: [
+      { label: "Love them", w: { Horror: 3, "Thriller & Crime": 1 }, nod: "scream" },
+      { label: "Only with the lights on", w: { Horror: 1, Comedy: 1.5 } },
+      { label: "Hang up on that caller", w: { Family: 2, Comedy: 1.5, Romance: 1, Horror: -3 } } ] },
+    { id: "gameover", src: "Aliens", q: "Game over, man! How do you take bad news?", a: [
+      { label: "Panic, loudly", w: { Comedy: 2, Horror: 1 } },
+      { label: "Grab the pulse rifle", w: { Action: 2.5, "Sci-Fi & Fantasy": 1.5, Shooter: 2 }, nod: "aliens" },
+      { label: "Lie down and stare at the ceiling", w: { Drama: 1.5, "Life Sim & Strategy": 1 }, seen: 1 } ] },
+    { id: "boat", src: "Jaws", q: "Something big is circling the boat. You're gonna need…", a: [
+      { label: "A bigger boat", w: { "Thriller & Crime": 2, Horror: 1.5, Action: 1 }, nod: "jaws" },
+      { label: "A cannonball into the water anyway", w: { Comedy: 1.5, Action: 1, "Sports, Racing & Fitness": 1.5 } },
+      { label: "To stay on the beach, thanks", w: { Family: 1.5, Drama: 1, Romance: 1 } } ] },
+    { id: "serious", src: "The Dark Knight", q: "Why so serious?", a: [
+      { label: "Fine, I'll smile", w: { Comedy: 2, Animation: 1, "Party & Puzzle": 1 } },
+      { label: "Because life is serious", w: { Drama: 2, "Thriller & Crime": 1.5, RPG: 1 }, nod: "dark knight" },
+      { label: "Says the guy in clown makeup", w: { Action: 1.5, "Thriller & Crime": 1, Comedy: 1 } } ] },
+    { id: "pipe", src: "Super Mario Bros.", q: "Two pipes. Which one do you jump down?", a: [
+      { label: "The green one I know", w: { Platformer: 2, Family: 1, Comedy: 1 }, seen: 1.5, nost: 2, nod: "mario" },
+      { label: "The secret warp zone", w: { "Action & Adventure": 1.5, "Sci-Fi & Fantasy": 1.5 }, seen: -1 },
+      { label: "The one with the piranha plant", w: { Horror: 1.5, Action: 1, "Fighting & Beat 'em up": 1 } } ] },
+    { id: "leeroy", src: "World of Warcraft", q: "The team's still planning. Do you yell \"Leeroy Jenkins!\" and charge?", a: [
+      { label: "LEEROY JENKINS!", w: { Action: 2, Shooter: 1.5, "Fighting & Beat 'em up": 1.5, Comedy: 1 } },
+      { label: "No, I make a plan", w: { RPG: 2, "Life Sim & Strategy": 2, "Thriller & Crime": 1.5, Drama: 1 } },
+      { label: "I make snacks for the team", w: { "Party & Puzzle": 2, Family: 1.5, Comedy: 1 } } ] },
+    { id: "pigs", src: "Home Alone", q: "Keep the change, ya filthy animal. How do you defend the house?", a: [
+      { label: "Booby traps everywhere", w: { Comedy: 2, Family: 1.5, Holiday: 1, Action: 1 }, nod: "home alone" },
+      { label: "Call the cops like a normal person", w: { "Thriller & Crime": 1.5, Drama: 1 } },
+      { label: "Leave. It's not my house", w: { Comedy: 1.5, "Life Sim & Strategy": 1 } } ] }
+  ];
   const quizBody = document.getElementById("quizBody");
   let quizRun = null; // { questions, step, answers }
   function shuffle(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
@@ -2039,8 +2320,9 @@ const SHEET = {
   function startQuiz() {
     // 6 questions, different every time: the core feeling question + 2 more practical ones + 3 off-the-wall ones, mixed together
     const practical = [QUIZ.find(x => x.core)].concat(shuffle(QUIZ.filter(x => !x.core)).slice(0, 2));
-    const odd = shuffle(ODD).slice(0, 3);
-    const mixed = [practical[0], odd[0], practical[1], odd[1], practical[2], odd[2]];
+    const odd = shuffle(ODD).slice(0, 2);
+    const quote = shuffle(QUOTES)[0];
+    const mixed = [practical[0], odd[0], practical[1], quote, practical[2], odd[1]];
     quizRun = { questions: mixed, step: 0, answers: [] };
     renderQuizStep();
   }
@@ -2065,15 +2347,18 @@ const SHEET = {
     const quit = document.createElement("button"); quit.type = "button"; quit.className = "link"; quit.textContent = "Cancel";
     quit.addEventListener("click", () => { quizRun = null; closeQuizPop(); });
     nav.appendChild(quit);
-    const wrapStep = document.createElement("div"); wrapStep.className = "slide"; wrapStep.append(q, grid, nav);
+    const wrapStep = document.createElement("div"); wrapStep.className = "slide"; wrapStep.append(q);
+    if (qd.src) { const s = document.createElement("p"); s.className = "qsrc"; s.textContent = "— " + qd.src; wrapStep.append(s); }
+    wrapStep.append(grid, nav);
     quizBody.append(dots, bar, wrapStep);
     requestAnimationFrame(() => { fill.style.width = ((step + 1) / questions.length * 100) + "%"; });
     const firstA = grid.querySelector("button"); if (firstA && !quizPop.hidden) firstA.focus({ preventScroll: true });
     const first = grid.querySelector("button"); if (first && document.activeElement && quizBody.contains(document.activeElement)) first.focus();
   }
   function scoreItems(answers) {
-    const w = {}, tagW = {}; let seenLean = 0, nostLean = 0; const hard = new Set();
+    const w = {}, tagW = {}; let seenLean = 0, nostLean = 0; const hard = new Set(); const nods = [];
     answers.forEach(a => {
+      if (a.nod) nods.push(a.nod);
       Object.entries(a.w || {}).forEach(([g, v]) => { w[g] = (w[g] || 0) + v; });
       (a.tags || []).forEach(tg => { tagW[tg] = (tagW[tg] || 0) + 1; });
       seenLean += a.seen || 0; nostLean += a.nost || 0;
@@ -2086,11 +2371,13 @@ const SHEET = {
       if (hard.has("unseen") && n.s === 1) return;
       if (hard.has("kids") && i.genres.some(g => g === "Horror" || g === "Thriller & Crime")) return;
       let s = 0;
-      const W = g => w[g] != null ? w[g] : g === "Crime" ? (w["Thriller & Crime"] || 0) : g === "Kids & Family" ? (w.Family || 0) : g === "Anime" ? (w.Animation || 0) : 0;
+      const W = g => w[g] != null ? w[g] : g === "Crime" ? (w["Thriller & Crime"] || 0) : g === "Kids & Family" ? (w.Family || 0) : g === "Anime" ? (w.Animation || 0)
+        : g === "Halloween" ? (w.Horror || 0) * 0.6 : HOLIDAY_ICON[g] ? (w.Holiday || 0) : 0;
       i.genres.forEach((g, k) => { s += W(g) * (k === 0 ? 1 : 0.6); });
       if (n.s === 1) s += seenLean; else if (n.s === 0) s -= seenLean * 0.5;
       if (n.n) s += nostLean * 1.5;
       (n.t || []).forEach(tg => { if (tagW[tg]) s += 2 * tagW[tg]; });
+      if (nods.some(x => i.title.toLowerCase().includes(x))) s += 2.5;   // a nod to the title the quote came from
       s += Math.random() * 0.75;               // a little shuffle so ties don't always land the same way
       scored.push([i, s]);
     });
@@ -2164,19 +2451,25 @@ const SHEET = {
   }
   document.getElementById("quizClose").addEventListener("click", closeQuizPop);
   quizPop.addEventListener("click", e => { if (e.target === quizPop) closeQuizPop(); });
-  document.getElementById("openQuiz").addEventListener("click", openQuizPop);
+  // My mood: with a mood on, a tap turns it off; the next tap starts the quiz fresh
+  document.getElementById("openQuiz").addEventListener("click", () => {
+    if (mood && mood.mode === mode) { clearMood(); return; }
+    openQuizPop();
+  });
 
   function renderQuizCard() {
     const btn = document.getElementById("openQuiz"); if (!btn) return;
     const on = !!(mood && mood.mode === mode);
     btn.setAttribute("aria-pressed", String(on));
     btn.textContent = on ? "🔮 My mood ✓" : "🔮 My mood";
-    btn.title = on ? "Mood is on. Tap to take the quiz again" : "A few quick questions, and the reel only spins what fits your mood";
+    btn.title = on ? "Mood is on. Tap to turn it off" : "A few quick questions, and the reel only spins what fits your mood";
+    btn.setAttribute("aria-label", on ? "My mood is on. Turn it off" : "My mood: take the quiz");
   }
   function renderMoodBar() {
     renderQuizCard();
     const bar = document.getElementById("moodBar"); if (!bar) return;
-    if (mood && mood.mode === mode) {
+    bar.hidden = true;
+    if (false) {
       bar.hidden = false; bar.replaceChildren();
       const s = document.createElement("strong"); s.textContent = "Mood on: ";
       const t = document.createTextNode((mood.leaning.length ? mood.leaning.join(", ") : "mixed") + ". ");
@@ -2276,6 +2569,8 @@ const SHEET = {
   }
   function openLobby() {
     lobby.hidden = false; buildLobby(); document.body.style.overflow = "hidden";
+    // Safari can leave the searchlights frozen after the lobby was hidden: restart their sweep
+    lobby.querySelectorAll(".beam").forEach(b => { b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; });
     window.scrollTo(0, 0);
     const first = lobby.querySelector(".door." + mode) || lobby.querySelector(".door"); if (first) first.focus({ preventScroll: true });
   }
@@ -2879,6 +3174,7 @@ const SHEET = {
   })();
   renderOutCount();
 
+  document.getElementById("appVersion").textContent = "v" + APP_VERSION;
   // ---------- Start ----------
   window.addEventListener("resize", place);
   layoutBulbs(); renderSound(); renderRecent(); updateSkipLink();

@@ -12,6 +12,17 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.5.1 — 2026-12-24
+
+### Added
+- A ⚙️ Settings button in the lobby's top corner.
+
+### Fixed
+- The lobby fits on one phone screen: a tighter sign, slimmer buttons, My mood and Surprise me side by side, and the bottom links on one row.
+- The lobby no longer scrolls or bounces from the searchlight sweep.
+- The reel page on phones: a slimmer header with icon buttons (Lobby, Tags, Library, Spreadsheet), shorter reel rows and a smaller TV and arcade cabinet, so the reel and the Spin button fit on one screen.
+- The library's status filter reads "In or out" so it isn't cut off on phones.
+
 ## 0.5.0 — 2026-12-24
 
 ### Added

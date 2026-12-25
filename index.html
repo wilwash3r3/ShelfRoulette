@@ -617,11 +617,62 @@
   details.data summary { cursor: pointer; font-weight: 700; }
   details.data p { color: var(--muted); margin: 0.6rem 0; font-size: 0.95rem; }
   .status { font-size: 0.92rem; margin: 0.5rem 0 0; }
+  /* lobby decorations sit on the viewport so their sweep never makes the lobby scroll */
+  .lobby > .beam, .lobby > .carpet, .lobby > .sparks { position: fixed; }
+  /* bottom links: stacked on big screens, one row on phones */
+  .lobby-links { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
+  .lobby-links .enter + .enter { margin-top: 0.4rem; }
+  .lobby-links .short { display: none; }
+  /* phones: fit the whole lobby on one screen */
+  @media (max-width: 460px), (max-height: 760px) {
+    .lobby { justify-content: safe center; padding-top: calc(0.8rem + env(safe-area-inset-top, 0px)); padding-bottom: calc(0.8rem + env(safe-area-inset-bottom, 0px)); }
+    .sign { margin-bottom: 0.8rem; }
+    .sign .face { padding: 0.6rem 0.8rem 0.7rem; }
+    .sign h2 { font-size: clamp(2.2rem, 9vw, 3.4rem); }
+    .sign .tagline { margin-top: 0.45rem; font-size: 0.92rem; }
+    .sign .stats { margin-top: 0.2rem; font-size: 0.85rem; }
+    .doors { gap: 0.55rem; }
+    .extras { margin-top: 0.7rem; gap: 0.5rem; flex-wrap: nowrap; }
+    .extras button { flex: 1 1 0; padding: 0.6rem 0.5rem; }
+    .extras .long { display: none; }
+    .ticker { margin-top: 0.8rem; }
+    .calm-note { margin-top: 0.6rem; font-size: 0.8rem; }
+    .lobby-links { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.2rem 1rem; margin-top: 0.6rem; }
+    .lobby .lobby-links .enter, .lobby .lobby-links .enter + .enter { margin-top: 0; font-size: 0.85rem; }
+    .lobby-links .long { display: none; }
+    .lobby-links .short { display: inline; }
+  }
+  @media (max-width: 460px) {
+    .door { padding: 0.65rem; }
+  }
+  .lobby-gear { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
+    font-size: 1.2rem; line-height: 1; padding: 0.5rem 0.6rem; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+  .lobby-gear:hover { background: rgba(255,255,255,0.16); }
+  .lobby-gear:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  header.top .short { display: none; }
+  /* phones: keep the reel and the Spin button on one screen */
+  @media (max-width: 460px) {
+    :root { --row-h: 50px; }
+    header.top { gap: 0.4rem; margin-bottom: 0.7rem; }
+    header.top h1.brand { margin-right: auto; }
+    header.top .lobby-link { margin-left: 0; }
+    html[data-scene="tv"] .cabinet { margin-top: 48px; }
+    html[data-scene="game"] .cabinet { --marq-h: 44px; }
+    h1.brand small { display: none; }
+    h1.brand .plate { font-size: 1.35rem; margin: 4px 4px 6px; padding: 0.25rem 0.6rem 0.3rem; }
+    header.top .lobby-link { padding: 0.4rem 0.55rem; font-size: 1rem; line-height: 1; }
+    header.top .long { display: none; }
+    header.top .short { display: inline; }
+    .modes button { padding: 0.4rem 0.95rem; }
+    .libfilters select { font-size: 0.85rem; }
+  }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
 <body>
 <section class="lobby" id="lobby" aria-label="Shelf Roulette lobby">
+  <button type="button" class="lobby-gear" id="lobbyGear" aria-haspopup="dialog" aria-label="Settings" title="Settings">⚙️</button>
   <div class="beam l" aria-hidden="true"></div>
   <div class="beam r" aria-hidden="true"></div>
   <div class="carpet" aria-hidden="true"></div>
@@ -641,13 +692,15 @@
   </div>
   <div class="extras">
     <button type="button" id="lobbyQuiz">🔮 My mood</button>
-    <button type="button" class="surprise" id="lobbySurprise">🎲 Surprise me: spin anything</button>
+    <button type="button" class="surprise" id="lobbySurprise">🎲 Surprise me<span class="long">: spin anything</span></button>
   </div>
   <div class="ticker" aria-hidden="true"><div class="track" id="ticker"></div></div>
   <p class="calm-note" id="calmNote"></p>
-  <button type="button" class="enter" id="lobbyEnter">Skip to the reel</button>
-  <button type="button" class="enter" id="lobbyLibrary">📚 Library: find, lend and add titles</button>
-  <a class="enter" id="lobbySheet" href="#" target="_blank" rel="noopener" hidden>📋 Open the spreadsheet</a>
+  <div class="lobby-links">
+    <button type="button" class="enter" id="lobbyEnter">Skip to the reel</button>
+    <button type="button" class="enter" id="lobbyLibrary">📚 Library<span class="long">: find, lend and add titles</span></button>
+    <a class="enter" id="lobbySheet" href="#" target="_blank" rel="noopener" hidden>📋 <span class="long">Open the spreadsheet</span><span class="short">Spreadsheet</span></a>
+  </div>
 </section>
 <div class="sheet" id="settingsPop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
   <div class="sheet-card">
@@ -726,7 +779,7 @@
         </div>
         <div class="libfilters">
           <select id="libKind" aria-label="Show"><option value="">Everything</option><option value="movie">Movies</option><option value="tv">Shows</option><option value="game">Games</option></select>
-          <select id="libStatus" aria-label="Status"><option value="">On the shelf or out</option><option value="in">On the shelf</option><option value="out">Loaned out</option></select>
+          <select id="libStatus" aria-label="Status"><option value="">In or out</option><option value="in">On the shelf</option><option value="out">Loaned out</option></select>
         </div>
         <p class="libnote" id="libFindNote"></p>
         <div class="libresults" id="libResults"></div>
@@ -823,10 +876,10 @@
 <div class="wrap">
   <header class="top">
     <h1 class="brand"><span class="visually-hidden">Shelf Roulette</span><span class="plate neon" aria-hidden="true"><span class="tube pink">Shel<b class="flicker">f</b></span> <span class="tube gold">Roulette</span></span><small>Can't decide? Let the wheel pick.</small></h1>
-    <button type="button" class="lobby-link" id="toLobby">✨ Lobby</button>
-    <button type="button" class="lobby-link nav2" id="toTagger">🏷️ Tag your shelf</button>
-    <button type="button" class="lobby-link nav2" id="toLibrary">📚 Library</button>
-    <a class="lobby-link sheet-link" id="toSheet" href="#" target="_blank" rel="noopener" hidden>📋 Spreadsheet</a>
+    <button type="button" class="lobby-link" id="toLobby" aria-label="Lobby" title="Lobby">✨<span class="long"> Lobby</span></button>
+    <button type="button" class="lobby-link nav2" id="toTagger" aria-label="Tag your shelf" title="Tag your shelf">🏷️<span class="long"> Tag your shelf</span></button>
+    <button type="button" class="lobby-link nav2" id="toLibrary" aria-label="Library" title="Library">📚<span class="long"> Library</span></button>
+    <a class="lobby-link sheet-link" id="toSheet" aria-label="Spreadsheet" title="Spreadsheet" href="#" target="_blank" rel="noopener" hidden>📋<span class="long"> Spreadsheet</span></a>
     <div class="modes" role="group" aria-label="What to pick">
       <button type="button" data-mode="movie" aria-pressed="true">Movie</button>
       <button type="button" data-mode="tv" aria-pressed="false">Show</button>
@@ -934,7 +987,7 @@ const SHEET = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.5.0";
+  const APP_VERSION = "0.5.1";
   const saved = load();
   // Holidays: which titles belong to which holiday (a title can have two, like The Nightmare Before Christmas).
   // They show up as their own genres, so you can spin just Christmas or just Halloween.
@@ -2656,6 +2709,7 @@ const SHEET = {
     b.setAttribute("aria-checked", String(calm));
     b.querySelector(".stxt").textContent = calm ? "On" : "Off";
     const g = document.getElementById("gearBtn"); g.textContent = calm ? "⚙️🛡️" : "⚙️";
+    const lg = document.getElementById("lobbyGear"); if (lg) lg.textContent = calm ? "⚙️🛡️" : "⚙️";
     g.setAttribute("aria-label", calm ? "Settings (epilepsy-safe mode is on)" : "Settings");
     const n = document.getElementById("calmNote"); n.replaceChildren();
     if (calm) {
@@ -2689,6 +2743,7 @@ const SHEET = {
     s.addEventListener("click", e => { if (e.target === s) closeSheet(s); });
   });
   gearBtn.addEventListener("click", () => openSheet("settingsPop"));
+  document.getElementById("lobbyGear").addEventListener("click", () => openSheet("settingsPop"));
   document.getElementById("toTagger").addEventListener("click", () => { renderTagger(); openSheet("taggerPop"); });
   document.addEventListener("keydown", e => {
     const s = openSheetEl(); if (!s || !safeAsk.hidden) return;

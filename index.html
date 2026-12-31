@@ -322,7 +322,7 @@
   .libsearch { display: flex; gap: 0.45rem; align-items: stretch; }
   .libsearch input { flex: 1; min-width: 0; }
   .lib input[type=search], .lib input[type=text], .lib select, .scancard input { font: inherit; font-size: 1rem; padding: 0.55rem 0.7rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: rgba(0,0,0,0.2); color: var(--ink); }
-  .libfilters { display: flex; gap: 0.45rem; margin-top: 0.5rem; }
+  .libfilters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-top: 0.5rem; }
   .libfilters select { flex: 1; min-width: 0; }
   .libnote { color: var(--muted); font-size: 0.92rem; margin: 0.6rem 0; }
   .libresults { display: grid; gap: 0.35rem; }
@@ -380,6 +380,13 @@
   .shelfbtn { display: flex; align-items: center; gap: 0.6rem; width: 100%; margin-top: 0.6rem; text-align: left; } .shelfbtn[hidden] { display: none; }
   .shelfbtn small { display: block; font-weight: 400; color: var(--muted); }
   .addform[hidden] { display: none; }
+  .letters { position: sticky; top: 0; z-index: 2; display: flex; gap: 0.25rem; overflow-x: auto; background: var(--panel); padding: 0.45rem 0; margin-bottom: 0.3rem; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .letters[hidden] { display: none; } .letters::-webkit-scrollbar { display: none; }
+  .letters button { flex: none; min-width: 2.3rem; min-height: 2.3rem; border-radius: 8px; border: 1px solid var(--panel-edge); background: rgba(255,255,255,0.04); color: var(--ink); font-weight: 700; cursor: pointer; }
+  .libresults .grouphead { margin: 0.7rem 0 0.1rem; scroll-margin-top: 5.2rem; }
+  .lendrow input[type=text] { flex: 1 1 100%; }
+  .needcode { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; border: 2px dashed var(--marquee); border-radius: 12px; padding: 0.55rem 0.7rem; margin: 0.7rem 0; }
+  .needcode p { margin: 0; font-size: 0.92rem; } .needcode .btn { flex: none; }
   .ask h3 { margin: 0.3rem 0 0.1rem; font-size: 1.15rem; }
   .ask .askpick { margin: 0.5rem 0 0.7rem; }
   .ask .asktitle { font-size: 1.35rem; font-weight: 700; margin: 0; line-height: 1.25; }
@@ -824,10 +831,13 @@
         </div>
         <div class="libfilters">
           <select id="libKind" aria-label="Show"><option value="">Everything</option><option value="movie">Movies</option><option value="tv">Shows</option><option value="game">Games</option></select>
-          <select id="libStatus" aria-label="Status"><option value="">In or out</option><option value="in">On the shelf</option><option value="out">Loaned out</option></select>
+          <select id="libStatus" aria-label="Status"><option value="">In or out</option><option value="in">On the shelf</option><option value="out">Loaned out</option><option value="nocode">No barcode yet</option></select>
+          <select id="libShelf" aria-label="Shelf"></select>
+          <select id="libSort" aria-label="Sort by"><option value="title">A to Z</option><option value="shelf">By shelf</option><option value="format">By format</option></select>
         </div>
         <button type="button" class="btn shelfbtn" id="shelfScan">🏷️ <span><b>Scan my shelf</b><small id="shelfCount"></small></span></button>
         <p class="libnote" id="libFindNote"></p>
+        <div class="letters" id="libLetters" role="group" aria-label="Jump to a letter" hidden></div>
         <div class="libresults" id="libResults"></div>
       </div>
       <div class="libdetail" id="libDetail" hidden></div>
@@ -1036,7 +1046,7 @@ const SUPABASE_TEST = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.6.3";
+  const APP_VERSION = "0.6.4";
   const saved = load();
   // Holidays are stored with each title in the database. A new title gets one if its name gives it away.
   const HOLIDAY_HINTS = [[/christmas|\bxmas\b|santa claus/i, "Christmas"], [/halloween/i, "Halloween"], [/thanksgiving/i, "Thanksgiving"], [/\beaster\b/i, "Easter"],
@@ -2923,7 +2933,7 @@ const SUPABASE_TEST = {
       if (fq) { if (ft === fq || ft === fold("the " + q)) s += 6; if (ft.startsWith(fq) || ft.startsWith("the " + fq)) s += 3; if (ft.includes(fq)) s += 2; if (words.every(w => ft.includes(w))) s += 2; }
       out.push([s, i]);
     }
-    return out.sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title)).map(x => x[1]);
+    return out.sort((a, b) => b[0] - a[0] || byName.compare(a[1].title, b[1].title)).map(x => x[1]);
   }
   function rowFor(i, onClick) {
     const b = el("button", "librow"); b.type = "button";
@@ -2933,16 +2943,76 @@ const SUPABASE_TEST = {
     b.addEventListener("click", onClick || (() => showDetail(i.id)));
     return b;
   }
-  function renderFind() {
-    const q = libQ.value.trim(), kind = libKind.value, status = libStatus.value;
-    libResults.replaceChildren(); shelfButton();
-    if (!q && !status) {
-      libFindNote.textContent = `Search ${items.length.toLocaleString()} titles by name, box set or shelf, or tap 📷 Scan and point at the barcode on a case.`;
-      return;
+  // ----- the whole library, as a list you can scroll -----
+  const libShelf = document.getElementById("libShelf"), libSort = document.getElementById("libSort"), libLetters = document.getElementById("libLetters");
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }), sortName = i => i.title.replace(/^(the|a|an)\s+/i, "").replace(/^[^a-z0-9\u00c0-\uffff]+/i, "") || i.title;
+  const NOSHELF = "?none", STEP = 60;            // rows are added 60 at a time, so the iPhone 8 never draws 900 at once
+  let browse = { key: "", list: [], shown: 0, last: null, top: 0 }, shelvesSig = "";
+  const hasCode = () => new Set(Object.values(lib.upc));
+  // Films from one box set share a case, so one barcode covers them all
+  function covered() { const l = hasCode(), sets = new Set(items.filter(i => i.set && l.has(i.id)).map(i => i.set)); return i => l.has(i.id) || (!!i.set && sets.has(i.set)); }
+  const missingCode = i => onDisc(i) && !covered()(i);
+  const groupOf = (i, sort) => sort === "shelf" ? (where(i) || "No shelf recorded") : sort === "format" ? i.formats[0] : (/^[a-z]/i.test(fold(sortName(i))) ? fold(sortName(i))[0].toUpperCase() : "#");
+  function fillShelves() {
+    const all = [...new Set(items.flatMap(i => i.locs || []))].sort((x, y) => (/^digital/i.test(x) - /^digital/i.test(y)) || byName.compare(x, y)), sig = all.join("|");
+    if (sig === shelvesSig && libShelf.options.length) return; shelvesSig = sig; const was = libShelf.value;
+    libShelf.replaceChildren(new Option("Any shelf", ""), ...all.map(x => new Option(x, x)), new Option("No shelf recorded", NOSHELF)); libShelf.value = was; if (libShelf.selectedIndex < 0) libShelf.value = "";
+  }
+  function moreRows() {
+    const upto = Math.min(browse.list.length, browse.shown + STEP), frag = document.createDocumentFragment(), sort = libSort.value;
+    for (let n = browse.shown; n < upto; n++) {
+      const i = browse.list[n], g = browse.grouped ? groupOf(i, sort) : null;
+      if (g !== null && g !== browse.last) { const h = el("h3", "grouphead", g); h.dataset.g = g; frag.append(h); browse.last = g; }
+      frag.append(rowFor(i, () => { browse.top = libPop.scrollTop; showDetail(i.id); libPop.scrollTop = 0; }));
     }
-    const found = search(q, kind, status);
-    libFindNote.textContent = found.length ? (found.length > 40 ? `Showing 40 of ${found.length}. Keep typing to narrow it down.` : `${found.length} found.`) : "Nothing matches that. Try fewer words.";
-    found.slice(0, 40).forEach(i => libResults.appendChild(rowFor(i)));
+    browse.shown = upto; const old = libResults.querySelector(".more"); if (old) old.remove();
+    if (upto < browse.list.length) { const m = button("Show more", "btn more", moreRows); frag.append(m); if (moreWatch) moreWatch.observe(m); }
+    libResults.append(frag);
+  }
+  const moreWatch = "IntersectionObserver" in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting && e.target.isConnected)) moreRows(); }, { rootMargin: "500px" }) : null;
+  function jumpTo(g) {
+    while (browse.shown < browse.list.length && ![...libResults.querySelectorAll(".grouphead")].some(h => h.dataset.g === g)) moreRows();
+    const h = [...libResults.querySelectorAll(".grouphead")].find(x => x.dataset.g === g); if (h) h.scrollIntoView({ block: "start" });
+  }
+  function renderFind() {
+    fillShelves(); shelfButton();
+    const q = libQ.value.trim(), kind = libKind.value, status = libStatus.value, shelf1 = libShelf.value, sort = libSort.value;
+    const key = [q, kind, status, shelf1, sort].join("\n"), keep = key === browse.key ? browse.shown : 0;
+    let list = search(q, kind, status === "nocode" ? "" : status);
+    if (status === "nocode") { const has = covered(); list = list.filter(i => onDisc(i) && !has(i)); }
+    if (shelf1) list = list.filter(i => shelf1 === NOSHELF ? !where(i) : (i.locs || []).includes(shelf1));
+    const grouped = !q;                          // while searching, the best match comes first
+    if (grouped) {
+      const names = new Map(list.map(i => [i, [sort === "title" ? "" : groupOf(i, sort), sortName(i)]]));
+      list.sort((x, y) => { const X = names.get(x), Y = names.get(y); return (sort === "shelf" && ((X[0] === "No shelf recorded") - (Y[0] === "No shelf recorded"))) || byName.compare(X[0], Y[0]) || byName.compare(X[1], Y[1]); });
+    }
+    browse = { key, list, shown: 0, last: null, grouped, top: browse.top };
+    libFindNote.textContent = !items.length ? "Nothing here yet. Add your first title from ➕ Add." : list.length ? `${list.length.toLocaleString()} ${list.length === 1 ? "title" : "titles"}${status === "nocode" ? " without a barcode. Tap one, then scan its case" : ""}.` : status === "nocode" && !q ? "Every disc here has its barcode linked. 🎉" : "Nothing matches that. Try fewer words or a different filter.";
+    libResults.replaceChildren(); do moreRows(); while (browse.shown < Math.min(keep, list.length));
+    const letters = grouped && sort === "title" && list.length > STEP ? [...new Set(list.map(i => groupOf(i, sort)))] : [];
+    libLetters.hidden = !letters.length; libLetters.replaceChildren(...letters.map(g => { const b = button(g, "", () => jumpTo(g)); b.setAttribute("aria-label", "Jump to " + (g === "#" ? "numbers" : g)); return b; }));
+  }
+  // Link a scanned code to a title, checking first that it isn't already on a different one
+  function linkCode(code, i) {
+    const other = lib.upc[code] && lib.upc[code] !== i.id && itemById(lib.upc[code]);
+    const go = () => { lib.upc[code] = i.id; saveLib(); showDetail(i.id); const b = libDetail.querySelector(".afterlink"); if (b) b.scrollIntoView({ block: "nearest" }); };
+    if (!other) { justLinked = i.id; go(); return; }
+    showDetail(i.id); const box = el("div", "found"), row = el("div", "trow");
+    row.append(button("Move it here", "btn primary", () => { justLinked = i.id; go(); }), button("Leave it", "btn", () => showDetail(i.id)));
+    box.append(el("p", null, `That barcode is already linked to ${other.title}. Move it to ${i.title}?`), row); libDetail.querySelector("h3").after(box);
+  }
+  let justLinked = "";
+  function codePrompt(i) {
+    if (missingCode(i)) {
+      const n = el("div", "needcode"); n.append(el("p", null, i.set ? `🏷️ No barcode yet for ${i.set}. One scan covers the whole set.` : "🏷️ No barcode linked yet."), button("📷 Scan it", "btn", () => openScanner(code => linkCode(code, i)))); return n;
+    }
+    if (justLinked !== i.id) return null;
+    justLinked = ""; const box = el("div", "found afterlink"); box.append(el("p", null, "✅ Barcode linked. Scanning this case opens it now."));
+    if (libStatus.value === "nocode") {          // working through the list: offer the next one
+      const at = browse.list.findIndex(x => x.id === i.id), next = browse.list.slice(at + 1).concat(browse.list.slice(0, Math.max(at, 0))).find(x => x.id !== i.id && missingCode(x));
+      if (next) { const row = el("div", "trow"); row.append(button("Next: " + next.title, "btn primary", () => showDetail(next.id))); box.append(row); }
+    }
+    return box;
   }
   function lend(i, to, since) {
     to = String(to || "").trim().slice(0, 60); if (!to) return false;
@@ -2987,6 +3057,7 @@ const SUPABASE_TEST = {
       .filter(Boolean).forEach(x => facts.appendChild(el("li", null, x)));
     libDetail.appendChild(facts);
     if (i.desc) libDetail.appendChild(el("p", "blurb", i.desc));
+    const ask = codePrompt(i); if (ask) libDetail.appendChild(ask);
     // loan status
     const box = el("div", "libbox"); const l = loanOf(i);
     if (l) {
@@ -3011,7 +3082,7 @@ const SUPABASE_TEST = {
       const when = dateField(Date.now(), "Lent on"), lbl = el("label", "sincelbl", "Lent on "); lbl.append(when);
       const go = button("📤 Lend it", "btn primary", () => { if (!lend(i, who.value, readDate(when))) { who.focus(); who.placeholder = "Type a name first"; } });
       who.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go.click(); } });
-      const row = el("div", "trow"); row.append(who, lbl, go); box.appendChild(row);
+      const row = el("div", "trow lendrow"); row.append(who, lbl, go); box.appendChild(row);
       if (focusLend) setTimeout(() => who.focus({ preventScroll: true }), 0);
     }
     libDetail.appendChild(box);
@@ -3024,7 +3095,7 @@ const SUPABASE_TEST = {
       cbox.appendChild(wrap);
     } else cbox.appendChild(el("p", "libnote", "None linked yet. Link the case's barcode and next time you can just scan it to find this."));
     const crow = el("div", "trow");
-    crow.appendChild(button("📷 Scan to link a barcode", "btn", () => openScanner(code => { lib.upc[code] = i.id; saveLib(); showDetail(i.id); })));
+    crow.appendChild(button("📷 Scan to link a barcode", "btn", () => openScanner(code => linkCode(code, i))));
     cbox.appendChild(crow); libDetail.appendChild(cbox);
     // history
     const hist = lib.history.filter(h => h[0] === i.id).slice(-8).reverse();
@@ -3035,7 +3106,7 @@ const SUPABASE_TEST = {
       hbox.appendChild(ul); libDetail.appendChild(hbox);
     }
   }
-  function closeDetail() { detailId = null; libDetail.hidden = true; libSearchBox.hidden = false; renderFind(); libQ.focus({ preventScroll: true }); }
+  function closeDetail() { detailId = null; libDetail.hidden = true; libSearchBox.hidden = false; renderFind(); libPop.scrollTop = browse.top; }
   function renderOut() {
     libOut.replaceChildren();
     const out = items.filter(loanOf);
@@ -3064,7 +3135,7 @@ const SUPABASE_TEST = {
     if (tab === "find" && !keepDetail && !detailId) renderFind();
   }
   document.querySelectorAll(".libtabs [data-tab]").forEach(b => b.addEventListener("click", () => setLibTab(b.dataset.tab)));
-  libQ.addEventListener("input", renderFind); libKind.addEventListener("change", renderFind); libStatus.addEventListener("change", renderFind);
+  libQ.addEventListener("input", renderFind); libKind.addEventListener("change", renderFind); libStatus.addEventListener("change", renderFind); libShelf.addEventListener("change", renderFind); libSort.addEventListener("change", renderFind);
   function openLibrary(tab) {
     renderOutCount();
     if (tab) { detailId = null; libDetail.hidden = true; libSearchBox.hidden = false; }
@@ -3304,7 +3375,7 @@ const SUPABASE_TEST = {
   let shelf = null, aside = [];     // aside: scanned cases that turned out not to be in the collection yet
   const shelfSel = document.getElementById("shelfSel"), scanAsk = document.getElementById("scanAsk"), shelfTally = document.getElementById("shelfTally");
   const onDisc = i => !i.formats.every(f => f === "Digital" || f === "Arcade1Up");
-  function linkedCount() { const l = new Set(Object.values(lib.upc)), d = items.filter(onDisc); return [d.filter(i => l.has(i.id)).length, d.length]; }
+  function linkedCount() { const has = covered(), d = items.filter(onDisc); return [d.filter(has).length, d.length]; }
   function shelfButton() {
     const [n, all] = linkedCount(); document.getElementById("shelfScan").hidden = !all;
     document.getElementById("shelfCount").textContent = n ? `${n.toLocaleString()} of ${all.toLocaleString()} titles open with a scan` : "Link each case once, then a scan opens it";

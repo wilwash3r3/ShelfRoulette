@@ -12,6 +12,18 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.6.4 — 2026-12-30
+
+### Added
+- Browse the whole library. Find now lists every title, with a strip of letters to jump to, filters for shelf and "No barcode yet", and sorting by title, shelf or format.
+- Opening a title with no barcode offers to scan it. Working through the "No barcode yet" list, it then offers the next one.
+- Scanning a barcode that belongs to another title asks before moving it.
+
+### Changed
+- One barcode covers every film in a box set, so linking one clears the rest.
+- Going back from a title returns you to the same spot in the list.
+- The name box for lending uses the full width.
+
 ## 0.6.3 — 2026-12-30
 
 ### Added

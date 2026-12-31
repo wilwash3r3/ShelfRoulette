@@ -652,6 +652,10 @@
   .trow { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin: 0.4rem 0; }
   .tagger input[type=text], .tagfilter select { font: inherit; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: transparent; color: inherit; min-width: 0; flex: 1 1 10rem; }
   .tagfilter select option { color: #111; }
+  .tagmodes { display: grid; grid-template-columns: 1fr 1fr; background: rgba(0,0,0,0.25); border-radius: 999px; padding: 4px; margin-bottom: 0.6rem; } .tagmodes button { border: 0; background: transparent; border-radius: 999px; padding: 0.5rem; font-weight: 700; cursor: pointer; } .tagmodes button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .bulktags { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.6rem 0; } .bulktags button { border: 1px solid var(--panel-edge); background: rgba(255,255,255,0.04); color: var(--ink); border-radius: 999px; min-height: 2.6rem; padding: 0.35rem 0.9rem; cursor: pointer; font-weight: 700; } .bulktags small { color: var(--marquee); margin-left: 0.4rem; }
+  .bulklist { display: grid; gap: 0.3rem; margin: 0.5rem 0; } .bulklist label { display: grid; grid-template-columns: auto 1fr; gap: 0 0.7rem; align-items: center; border: 1px solid var(--panel-edge); border-radius: 12px; padding: 0.5rem 0.7rem; cursor: pointer; } .bulklist input { width: 1.3rem; height: 1.3rem; grid-row: 1 / span 2; accent-color: #ff5c97; } .bulklist small { color: var(--muted); }
+  .bulkbar { position: sticky; bottom: 0; display: flex; gap: 0.5rem; background: var(--panel); padding: 0.6rem 0; } .bulkbar .btn { min-height: 3rem; } .bulkbar .primary { flex: 1; }
   /* the buttons keep their place: the window hangs from the top, and everything that grows sits below them */
   .sheet-card.tagger { margin-top: 0; }
   .taghead { min-height: 6.6rem; display: flex; flex-direction: column; justify-content: flex-end; } .taghead .facts { margin-bottom: 0.4rem; }
@@ -660,6 +664,8 @@
   .taghit { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 0.6rem; margin: 0; min-height: 2.75rem; padding: 0.5rem 0.8rem; border: 0; border-top: 1px solid var(--panel-edge); background: transparent; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   .taghit:first-child { border-top: 0; } .taghit small { color: var(--muted); flex: none; } .taghit.new { color: var(--marquee); font-weight: 700; } .taghit.none { color: var(--muted); cursor: default; }
   .tagnav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.6rem 0 0.9rem; } .tagnav .btn { min-height: 3rem; }
+  .tagsug .tag { border-color: var(--marquee); } .bulkfind { width: 100%; margin: 0.6rem 0 0.3rem; font: inherit; font-size: 1rem; padding: 0.55rem 0.7rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: rgba(0,0,0,0.2); color: var(--ink); }
+  #tBulk .seg { margin: 0.4rem 0; }
   .taglabel { font-size: 0.92rem; margin: 0.8rem 0 0.3rem; color: var(--muted); } .tagson { min-height: 1.9rem; }
   .tagger .tag { font-size: 0.95rem; padding: 0.3rem 0.75rem; } .tagabout .blurb { margin: 0.5rem 0; }
   .progress { color: var(--muted); font-size: 0.92rem; margin: 0 0 0.4rem; }
@@ -828,9 +834,11 @@
 <div class="sheet" id="taggerPop" role="dialog" aria-modal="true" aria-labelledby="taggerTitle" hidden>
   <div class="sheet-card tagger" id="tagger">
     <div class="sheet-head"><h2 id="taggerTitle">🏷️ Tag your shelf</h2><button type="button" class="sheet-close" aria-label="Close Tag your shelf">×</button></div>
+    <div class="tagmodes" role="group" aria-label="How to tag"><button type="button" id="tOne" aria-pressed="true">One at a time</button><button type="button" id="tMany" aria-pressed="false">In bulk</button></div>
     <p class="progress" id="tProgress"></p>
-    <label style="font-size:0.92rem"><input type="checkbox" id="tOnlyNew" checked> Only ones I haven't marked yet</label>
+    <label style="font-size:0.92rem" id="tOnlyLbl"><input type="checkbox" id="tOnlyNew" checked> Only ones I haven't marked yet</label>
     <div id="tBody"></div>
+    <div id="tBulk" hidden></div>
   </div>
 </div>
 <div class="sheet" id="libraryPop" role="dialog" aria-modal="true" aria-labelledby="libTitle" hidden>
@@ -1065,7 +1073,7 @@ const SUPABASE_TEST = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.6.7";
+  const APP_VERSION = "0.6.8";
   const saved = load();
   // Holidays are stored with each title in the database. A new title gets one if its name gives it away.
   const HOLIDAY_HINTS = [[/christmas|\bxmas\b|santa claus/i, "Christmas"], [/halloween/i, "Halloween"], [/thanksgiving/i, "Thanksgiving"], [/\beaster\b/i, "Easter"],
@@ -2218,7 +2226,7 @@ const SUPABASE_TEST = {
   }
   function openTagger(id) {
     tOnlyNew.checked = false;
-    tCurrent = id; tTrail = []; tText = ""; renderTagger();
+    tCurrent = id; tTrail = []; tText = ""; setBulk(false);
     openSheet("taggerPop");
   }
   function renderTagger() {
@@ -2282,11 +2290,108 @@ const SUPABASE_TEST = {
     if (it.kind !== "game") { const a = el1("a", "imdb", "Look it up on IMDb"); a.target = "_blank"; a.rel = "noopener"; a.href = "https://www.imdb.com/find/?s=tt&q=" + encodeURIComponent(it.title.replace(/\s*\((19|20)\d\d\)\s*$/, "")); about.append(a); }
     const head = el1("div", "taghead"); head.append(el1("p", "t-title", it.title), facts);
     tBody.replaceChildren(head, marks, form, nav, el1("h3", "taglabel", "On this one"), on, about);
+    const sug = ideasFor(it.inside ? byId.get(it.parent) || it : it).filter(x => !mine.includes(x));
+    if (sug.length) { const sg = el1("div", "tags tagsug"); sug.forEach(x => sg.append(btn("+ " + x, "tag suggest", () => put([x], false)))); tBody.append(el1("h3", "taglabel", "Ideas for this one"), sg); }
     if (others.length) {
       const all = el1("div", "tags tagsall"); others.forEach(x => { const b = btn("+ " + x, "tag suggest", () => put([x], false)); all.append(b); });
       tBody.append(el1("h3", "taglabel", "Your other tags, most used first"), all);
     }
   }
+  // ----- tag ideas: short tags that fit any kind of media -----
+  // Each idea is looked for in a title's name, description, genres and keywords. The tag is the same whether it's a movie, a show or a game.
+  const IDEAS = [["zombies", /zombie|\bundead\b|living dead|walking dead/], ["vampires", /vampir|dracula|nosferatu/], ["werewolves", /werewol|lycan/], ["ghosts", /\bghost|haunt|poltergeist|\bspirits?\b/], ["demons", /demon|devil|possess|exorcis|satan|\bhell\b/], ["witches", /\bwitch|coven\b/],
+    ["slasher", /slasher|masked killer|stalks|hack.?and.?slash horror/], ["serial killer", /serial killer|psychopath|cannibal/], ["killer dolls", /killer (doll|toy|puppet)|evil (doll|toy|puppet)|possessed doll|chucky|puppet master/], ["monsters", /monster|creature|kaiju|godzilla/], ["aliens", /\baliens?\b|extraterrestrial|\bufo|predator/], ["robots", /robot|android|cyborg|\bmech\b|terminator/],
+    ["space", /\bspace|outer space|galaxy|galactic|starship|astronaut|planet/], ["time travel", /time.?travel|time machine|time loop|back in time|through time/], ["dinosaurs", /dinosaur|jurassic|t-rex/], ["dragons", /dragon(?! ball)/], ["magic", /\bmagic|wizard|sorcer|spell\b/], ["superheroes", /super.?hero|batman|spider-man|superman|avenger|marvel|x-men|comic book|dc comics/], ["ninjas", /ninja|samurai/], ["martial arts", /martial art|kung.?fu|karate/],
+    ["pirates", /\bpirate/], ["cowboys", /cowboy|gunslinger|outlaw|old west|wild west|western/], ["war", /\bwar\b|soldier|world war|vietnam|battlefield/], ["spies", /\bspy|\bspies|secret agent|espionage/], ["cops", /\bcops?\b|police|\bfbi\b|sheriff/], ["detective", /detective|whodunit|murder mystery|investigat|sleuth/], ["heist", /heist|robbery|bank robber|con (man|artist)|thie(f|ves)/], ["gangsters", /gangster|mafia|\bmob\b|crime boss|cartel/], ["prison", /prison|jail|inmate/], ["revenge", /reveng|vengeance|aveng(e|ing)\b|vigilante/],
+    ["survival", /surviv|stranded|castaway/], ["end of the world", /apocalyp|end of the world|dystopia|wasteland|nuclear war/], ["treasure hunt", /treasure|artifact|tomb raider|indiana jones/], ["road trip", /road.?trip|cross-country/], ["vacation", /vacation|holiday resort|\bcruise\b/], ["high school", /high.?school|teenage|prom\b/], ["college", /college|fraternity|sorority|campus/], ["growing up", /coming.of.age|childhood|growing up/], ["best friends", /best friend|friendship|\bbudd(y|ies)\b/], ["family", /\bfamily\b|father|mother|sibling|brothers|sisters/],
+    ["wedding", /wedding|bride|groom\b|newlywed/], ["love story", /love story|fall(s|ing)? in love|romance|romantic/], ["feel-good", /feel.?good|heartwarming|uplifting/], ["cozy", /\bcozy|life sim|farming|relaxing|wholesome/], ["spoof", /spoof|parody|satire/], ["stoner", /stoner|marijuana|\bweed\b|\bbong\b/], ["so bad it's good", /b.?movie|so bad it's good|campy|cult film|cult classic/], ["musical", /musical|\bsinging\b|songs?\b|\bband\b|rock star/], ["dance", /\bdanc(e|ing|er)/], ["sports", /\bsports?\b|football|baseball|basketball|hockey|boxing|\bgolf|tennis|wrestl|skateboard|soccer/],
+    ["racing", /racing|\brace\b|\bkart|street rac|car chase/], ["dogs", /\bdogs?\b|\bpupp(y|ies)|canine/], ["cats", /\bcats?\b|kitten|garfield/], ["talking animals", /talking (animal|dog|cat|pig|toy)|anthropomorphi/], ["ocean", /ocean|\bsea\b|underwater|shark|submarine|mermaid/], ["food", /\bfood\b|\bchef|cooking|restaurant/], ["princess", /princess|fairy tale|fairytale/], ["toys", /\btoys?\b/], ["small town", /small.?town/], ["true story", /true story|real.life|biograph|biopic/], ["mind-bending", /mind.?bending|plot twist|surreal|\bdreams?\b|alternate reality|parallel/],
+    ["christmas", /christmas|santa claus|xmas/], ["halloween", /halloween/], ["mario", /\bmario\b|luigi|yoshi|bowser/], ["ninja turtles", /ninja turtles|\btmnt\b/], ["star wars", /star wars|jedi/], ["disney", /\bdisney\b|pixar/], ["co-op", /co-?op\b|cooperative/], ["party game", /party game|minigames?|mini-games?|mario party/], ["quick to play", /quick to play|pick.up.and.play|arcade classics/], ["retro", /\bretro\b|arcade|8-bit|16-bit|pixel art/], ["open world", /open.world/], ["turn-based", /turn-based/], ["puzzle", /puzzle/], ["fps", /\bfps\b|first.person shooter/], ["jrpg", /\bjrpg\b|final fantasy|dragon quest/], ["fantasy", /fantasy/], ["horror", /\bhorror\b/], ["funny", /comedy|\bfunny\b|hilarious/], ["8-bit", /8-bit/], ["16-bit", /16-bit/], ["64-bit", /64-bit/], ["boss fights", /boss fight|boss battle/], ["story-driven", /story-driven|story-rich|narrative/], ["long haul", /long haul|epic rpg|100 hours/]];
+  const JUNK = /based on|sequel|prequel|remake|reboot|credits|stinger|director|live.action|spin.?off|\b3d\b|imax|cartoon|short film|anthology|franchise|\bcgi\b|adult animation|edited|woman|female|male\b|sex|nud|rape|suicid|incest|abuse|gore\b/;
+  const kwOf = i => { const out = new Set(); for (const d of i.db || []) { const r = rowIx.get(d); ((r && r.details || {}).kw || []).forEach(k => out.add(k)); } return [...out]; };
+  let rowIx = new Map(), ideaMap = null, ideaFor = null, ideaText = new Map();
+  // tag -> the titles it seems to fit, across every kind of media
+  function ideas() {
+    // your own tags count too: "snowboarding" looks for titles that mention snowboarding
+    const mineToo = () => { allTags().forEach(t => { if (!ideaMap.has(t)) ideaMap.set(t, mentions(t)); }); return ideaMap; };
+    if (ideaMap && ideaFor === items) return mineToo();
+    ideaText = new Map(); rowIx = new Map(cloudOn() ? cloud.rows.map(r => [r.id, r]) : []); const m = new Map(), put = (t, i) => { if (!m.has(t)) m.set(t, new Set()); m.get(t).add(i.id); };
+    items.forEach(i => {
+      const kw = kwOf(i), text = [i.title, i.desc, i.set, i.genres.join(" . "), kw.join(" . "), (insideOf.get(i.id) || []).map(x => x.title).join(" . ")].join(" . ").toLowerCase();
+      ideaText.set(i.id, text); IDEAS.forEach(([t, re]) => { if (re.test(text)) put(t, i); });
+      kw.forEach(k => { if (!JUNK.test(k) && k.split(" ").length <= 3 && !IDEAS.some(([t, re]) => t === k || re.test(k))) put(k, i); });
+    });
+    ideaFor = items; ideaMap = m; return mineToo();
+  }
+  function mentions(t) { const re = new RegExp("(^|[^a-z0-9])" + t.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&") + "($|[^a-z0-9])"); return new Set([...ideaText].filter(([, x]) => re.test(x)).map(x => x[0])); }
+  function ideasFor(i) { const own = new Set(allTags()), have = note(i.id).t || []; return [...ideas()].filter(([t, set]) => set.has(i.id) && !have.includes(t)).map(([t, set]) => [t, set.size]).sort((a, b) => own.has(b[0]) - own.has(a[0]) || b[1] - a[1]).map(x => x[0]).slice(0, 12); }
+  function tagMany(ids, tag, on) {
+    ids.forEach(id => { const c = note(id), t = (c.t || []).filter(x => x !== tag); notes[id] = { s: c.s, n: !!c.n, t: on ? t.concat(tag) : t }; });
+    persist(); scheduleSync(); renderTagSel(); updatePool();
+  }
+  // Keywords for movies and shows come from TMDB, a few at a time, and are kept with the collection so they're only fetched once
+  let kwBusy = false, kwState = "";
+  const wantsKw = r => (r.kind === "movie" || r.kind === "tv") && !r.archived && r.in_reel && r.category !== "Episode" && r.category !== "Box Set" && !(r.details || {}).kwAt;
+  async function fetchKeywords() {
+    if (kwBusy || !cloudOn() || !session || session.dead) return; kwBusy = true; let done = 0, stop = false, since1 = 0;
+    const keyOf = r => r.kind + "|" + r.title, jobs = [...new Map(cloud.rows.filter(wantsKw).map(r => [keyOf(r), r])).values()].map(r => ({ kind: r.kind, title: r.title }));
+    const say1 = () => { const p = document.getElementById("kwNote"); if (p) p.textContent = kwState; }, keep = () => { since1 = 0; saveCloud(); ideaMap = null; cloudTouch(4000); };
+    const worker = async () => {
+      while (jobs.length && !stop) {
+        if (document.getElementById("taggerPop").hidden) { stop = true; break; }        // only while the window is open
+        const { kind, title } = jobs.shift(); let j;
+        try { j = await api("/functions/v1/title-info", { method: "POST", body: { title: title.replace(/[(\[]\s*(19|20)\d\d\s*[)\]]/g, " ").trim(), kind, year: yearIn(title), keywords: true } }); }
+        catch (e) { stop = true; kwState = e.status === 503 ? "More ideas for movies and shows will appear once the TMDB key is added in Supabase." : e.status === 429 ? "TMDB needs a breather. Open this again in a minute for more ideas." : "Couldn't reach TMDB just now. Open this again for more ideas."; break; }
+        cloud.rows.forEach(r => { if (r.kind === kind && r.title === title && wantsKw(r)) { r.details = Object.assign({}, r.details, { kwAt: 1, kw: j && j.found ? (j.keywords || []).filter(k => !JUNK.test(k) && k.split(" ").length <= 3).slice(0, 20) : [] }); if (!cloud.dirty.includes(r.id)) cloud.dirty.push(r.id); } });
+        done++; since1++; kwState = `Finding ideas: ${done} looked up, ${jobs.length} to go. Keep this window open.`; say1(); if (since1 >= 25) keep();
+      }
+    };
+    if (jobs.length) { kwState = "Finding ideas for your movies and shows…"; say1(); await Promise.all([worker(), worker(), worker()]); if (done) { keep(); if (!stop) kwState = `Done: ideas looked up for ${done} more movies and shows.`; if (bulkOn && !bulkTag) drawBulk(); } }
+    say1(); kwBusy = false;
+  }
+  // ----- the bulk window -----
+  let bulkOn = false, bulkTag = "", bulkFind = "", bulkMsg = null;
+  const tBulk = document.getElementById("tBulk");
+  function setBulk(on) {
+    bulkOn = on; bulkTag = ""; bulkFind = ""; bulkMsg = null; document.getElementById("tOne").setAttribute("aria-pressed", String(!on)); document.getElementById("tMany").setAttribute("aria-pressed", String(on));
+    [tBody, tProgress, document.getElementById("tOnlyLbl")].forEach(x => { x.hidden = on; }); tBulk.hidden = !on; document.getElementById("taggerPop").scrollTop = 0;
+    if (on) { drawBulk(); fetchKeywords(); } else renderTagger();
+  }
+  function drawBulk() {
+    const add = (...x) => tBulk.append(...x), own = new Set(allTags()); tBulk.replaceChildren();
+    if (bulkTag) return drawBulkTag(add);
+    const find = el("input"), box = el("div", "bulktags"), form = el("form", "tagadd"); find.type = "text"; find.placeholder = "Find a tag, or type a new one"; find.autocomplete = "off"; find.setAttribute("autocapitalize", "none"); find.setAttribute("aria-label", "Find a tag, or type a new one"); find.value = bulkFind;
+    const list = [...ideas()].map(([t, set]) => [t, [...set].filter(id => !(note(id).t || []).includes(t)).length]);
+    const open = t => { bulkTag = t; bulkFind = ""; bulkMsg = null; drawBulk(); document.getElementById("taggerPop").scrollTop = 0; };
+    const draw = () => {
+      const q = find.value.trim().toLowerCase(); bulkFind = find.value;
+      const show = list.filter(([t, n]) => q ? t.includes(q) : n > 1 || own.has(t)).sort((a, b) => (q ? b[0].startsWith(q) - a[0].startsWith(q) : 0) || b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, q ? 30 : 90);
+      box.replaceChildren(...show.map(([t, n]) => { const b = button(t, "", () => open(t)); if (n) b.append(el("small", null, String(n))); b.setAttribute("aria-label", `${t}, ${n} titles might fit`); return b; }));
+      if (q && !list.some(([t]) => t === q)) box.append(button(`＋ New tag “${q}”`, "", () => open(q.slice(0, 60))));
+    };
+    find.addEventListener("input", draw); form.addEventListener("submit", e => { e.preventDefault(); const q = find.value.trim().toLowerCase(); if (q) open(q.slice(0, 60)); }); form.append(find);
+    const kn = el("p", "libnote", kwState); kn.id = "kwNote";
+    if (bulkMsg) { const d = el("div", "found"); d.append(el("p", null, bulkMsg.text), button("Undo", "btn", () => { const m = bulkMsg; bulkMsg = null; tagMany(m.ids, m.tag, false); drawBulk(); })); add(d); }
+    add(el("p", "libnote", "Pick a tag. The number is how many of your movies, shows and games it might fit."), form, box, kn); draw();
+  }
+  function drawBulkTag(add) {
+    const tag = bulkTag, fit = ideas().get(tag) || mentions(tag), has = i => (note(i.id).t || []).includes(tag), left = items.filter(i => fit.has(i.id) && !has(i)).sort((a, b) => byName.compare(sortName(a), sortName(b))), already = items.filter(has).length;
+    const picked = new Set(left.map(i => i.id)), list = el("div", "bulklist"), go = button("", "btn primary", () => { const ids = [...picked]; if (!ids.length) return; tagMany(ids, tag, true); bulkMsg = { ids, tag, text: `✅ Added “${tag}” to ${ids.length} ${ids.length === 1 ? "title" : "titles"}.` }; bulkTag = ""; drawBulk(); document.getElementById("taggerPop").scrollTop = 0; });
+    let kind = "", q = ""; const count = () => { go.textContent = picked.size ? `Add to ${picked.size} ${picked.size === 1 ? "title" : "titles"}` : "Tick some titles"; go.disabled = !picked.size; };
+    const kinds = el("div", "seg"), find = el("input"), all = button("", "link", () => { const v = shown(), on = v.some(i => !picked.has(i.id)); v.forEach(i => on ? picked.add(i.id) : picked.delete(i.id)); draw(); });
+    const shown = () => { const w = fold(q).split(" ").filter(Boolean); return (w.length ? items.filter(i => !has(i) && w.every(x => fold(i.title).includes(x))) : left.concat(items.filter(i => picked.has(i.id) && !fit.has(i.id)))).filter(i => !kind || i.kind === kind); };
+    const draw = () => {
+      const v = shown(); list.replaceChildren(...v.slice(0, 150).map(i => { const l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = picked.has(i.id); c.addEventListener("change", () => { if (c.checked) picked.add(i.id); else picked.delete(i.id); count(); }); l.append(c, el("span", null, i.title), el("small", null, [KIND_WORD[i.kind], i.desc].filter(Boolean).join(" · "))); return l; }));
+      if (!v.length) list.append(el("p", "libnote", q ? "No titles match that." : "No ideas for this one yet. Search above to add titles yourself."));
+      if (v.length > 150) list.append(el("p", "libnote", `Showing 150 of ${v.length}. The rest are ticked too; search to see them.`));
+      all.hidden = !v.length; all.textContent = v.some(i => !picked.has(i.id)) ? "Tick all" : "Untick all"; count();
+    };
+    [["", "All"], ["movie", "Movies"], ["tv", "Shows"], ["game", "Games"]].forEach(([k, n]) => { const b = button(n, "", () => { kind = k; kinds.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); draw(); }); b.setAttribute("aria-pressed", String(!k)); kinds.append(b); });
+    find.type = "search"; find.placeholder = "Add other titles"; find.setAttribute("aria-label", "Search for other titles to tag"); find.autocomplete = "off"; find.className = "bulkfind"; find.addEventListener("input", () => { q = find.value; draw(); });
+    const bar = el("div", "bulkbar"); bar.append(button("← Back", "btn", () => { bulkTag = ""; drawBulk(); }), go);
+    add(el("h3", "t-title", tag), el("p", "libnote", (left.length ? "Untick anything that doesn't fit." : "") + (already ? ` Already on ${already} ${already === 1 ? "title" : "titles"}.` : "")), kinds, find, all, list, bar); draw();
+  }
+  document.getElementById("tOne").addEventListener("click", () => setBulk(false)); document.getElementById("tMany").addEventListener("click", () => setBulk(true));
   tOnlyNew.addEventListener("change", () => { tTrail = []; tText = ""; const x = nextTarget(tCurrent, 1) || null; if (tOnlyNew.checked) { tCurrent = x && x.id; } renderTagger(); });
 
   // Sync your notes to your private space in this artifact, so they follow you between devices
@@ -2927,7 +3032,7 @@ const SUPABASE_TEST = {
   });
   gearBtn.addEventListener("click", () => openSheet("settingsPop"));
   document.getElementById("lobbyGear").addEventListener("click", () => openSheet("settingsPop"));
-  document.getElementById("toTagger").addEventListener("click", () => { tTrail = []; tText = ""; renderTagger(); openSheet("taggerPop"); });
+  document.getElementById("toTagger").addEventListener("click", () => { tTrail = []; tText = ""; setBulk(false); openSheet("taggerPop"); });
   document.addEventListener("keydown", e => {
     const s = openSheetEl(); if (!s || !safeAsk.hidden) return;
     if (e.key === "Escape") { e.stopImmediatePropagation(); closeSheet(s); return; }

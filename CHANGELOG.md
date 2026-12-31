@@ -12,6 +12,13 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.6.8 — 2026-12-31
+
+### Added
+- Tag in bulk: pick a tag, see every movie, show and game it might fit, untick what doesn't belong, and tag the rest at once. Undo takes them all back off.
+- Tag ideas from titles, descriptions, genres and keywords. Movie and show keywords come from TMDB once its key is set up, and each title is only looked up once.
+- "Ideas for this one" when tagging a single title, with tags you already use first.
+
 ## 0.6.7 — 2026-12-31
 
 ### Changed

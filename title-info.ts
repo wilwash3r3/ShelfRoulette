@@ -1,6 +1,6 @@
 // Shelf Roulette: movie and show genres (Supabase Edge Function, name it exactly: title-info)
 //
-// Asks The Movie Database (TMDB) about a title and returns its genres. The TMDB key lives in this
+// Asks The Movie Database (TMDB) about a title and returns its genres, and its keywords when asked. The TMDB key lives in this
 // project's Edge Function secrets as TMDB_KEY, so it never reaches the app or GitHub.
 // Until that secret exists, this answers "nokey" and the app simply leaves the genre blank.
 
@@ -54,7 +54,14 @@ Deno.serve(async (req: Request) => {
     const hits: Hit[] = ((await r.json())?.results || []).filter((h: Hit) => !h.adult && [h.title, h.name, h.original_title, h.original_name].some((t) => t && plain(t) === want));
     const best = (year && hits.find((h) => when(h) === year)) || (year ? hits.filter((h) => Math.abs(Number(when(h)) - Number(year)) <= 1) : hits).sort((x, y) => (y.popularity || 0) - (x.popularity || 0))[0];
     if (!best) return reply(200, { found: false });
-    return reply(200, { found: true, id: best.id, year: when(best), genres: best.genre_ids || [], anime: best.original_language === "ja", overview: String(best.overview || "").slice(0, 400) });
+    let keywords: string[] = [];
+    if (b?.keywords === true) {
+      const kq = q.has("api_key") ? "?api_key=" + encodeURIComponent(key) : "";
+      const k = await fetch(`https://api.themoviedb.org/3/${kind}/${best.id}/keywords${kq}`, { headers, signal: AbortSignal.timeout(9000) });
+      if (k.status === 429) return reply(429, { message: "The movie database is busy" });
+      if (k.ok) { const j = await k.json(); keywords = (j.keywords || j.results || []).map((x: { name?: string }) => String(x?.name || "").toLowerCase().trim()).filter((x: string) => x && x.length <= 40).slice(0, 40); }
+    }
+    return reply(200, { keywords, found: true, id: best.id, year: when(best), genres: best.genre_ids || [], anime: best.original_language === "ja", overview: String(best.overview || "").slice(0, 400) });
   } catch (e) {
     console.error(e); return reply(500, { message: "The lookup didn't work. Try again in a minute." });
   }

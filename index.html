@@ -654,6 +654,8 @@
   .tagfilter select option { color: #111; }
   .tagmodes { display: grid; grid-template-columns: 1fr 1fr; background: rgba(0,0,0,0.25); border-radius: 999px; padding: 4px; margin-bottom: 0.6rem; } .tagmodes button { border: 0; background: transparent; border-radius: 999px; padding: 0.5rem; font-weight: 700; cursor: pointer; } .tagmodes button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   .bulktags { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.6rem 0; } .bulktags button { border: 1px solid var(--panel-edge); background: rgba(255,255,255,0.04); color: var(--ink); border-radius: 999px; min-height: 2.6rem; padding: 0.35rem 0.9rem; cursor: pointer; font-weight: 700; } .bulktags small { color: var(--marquee); margin-left: 0.4rem; }
+  .bulktags button[aria-pressed="true"] { background: #ff5c97; border-color: #ff5c97; color: #1a0a12; } .bulktags button[aria-pressed="true"] small { color: #1a0a12; }
+  .partof { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0; } .partof input { flex: 1; min-width: 0; }
   .bulklist { display: grid; gap: 0.3rem; margin: 0.5rem 0; } .bulklist label { display: grid; grid-template-columns: auto 1fr; gap: 0 0.7rem; align-items: center; border: 1px solid var(--panel-edge); border-radius: 12px; padding: 0.5rem 0.7rem; cursor: pointer; } .bulklist input { width: 1.3rem; height: 1.3rem; grid-row: 1 / span 2; accent-color: #ff5c97; } .bulklist small { color: var(--muted); }
   .bulkbar { position: sticky; bottom: 0; display: flex; gap: 0.5rem; background: var(--panel); padding: 0.6rem 0; } .bulkbar .btn { min-height: 3rem; } .bulkbar .primary { flex: 1; }
   /* the buttons keep their place: the window hangs from the top, and everything that grows sits below them */
@@ -1073,7 +1075,7 @@ const SUPABASE_TEST = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.6.8";
+  const APP_VERSION = "0.6.9";
   const saved = load();
   // Holidays are stored with each title in the database. A new title gets one if its name gives it away.
   const HOLIDAY_HINTS = [[/christmas|\bxmas\b|santa claus/i, "Christmas"], [/halloween/i, "Halloween"], [/thanksgiving/i, "Thanksgiving"], [/\beaster\b/i, "Easter"],
@@ -2309,19 +2311,44 @@ const SUPABASE_TEST = {
     ["christmas", /christmas|santa claus|xmas/], ["halloween", /halloween/], ["mario", /\bmario\b|luigi|yoshi|bowser/], ["ninja turtles", /ninja turtles|\btmnt\b/], ["star wars", /star wars|jedi/], ["disney", /\bdisney\b|pixar/], ["co-op", /co-?op\b|cooperative/], ["party game", /party game|minigames?|mini-games?|mario party/], ["quick to play", /quick to play|pick.up.and.play|arcade classics/], ["retro", /\bretro\b|arcade|8-bit|16-bit|pixel art/], ["open world", /open.world/], ["turn-based", /turn-based/], ["puzzle", /puzzle/], ["fps", /\bfps\b|first.person shooter/], ["jrpg", /\bjrpg\b|final fantasy|dragon quest/], ["fantasy", /fantasy/], ["horror", /\bhorror\b/], ["funny", /comedy|\bfunny\b|hilarious/], ["8-bit", /8-bit/], ["16-bit", /16-bit/], ["64-bit", /64-bit/], ["boss fights", /boss fight|boss battle/], ["story-driven", /story-driven|story-rich|narrative/], ["long haul", /long haul|epic rpg|100 hours/]];
   const JUNK = /based on|sequel|prequel|remake|reboot|credits|stinger|director|live.action|spin.?off|\b3d\b|imax|cartoon|short film|anthology|franchise|\bcgi\b|adult animation|edited|woman|female|male\b|sex|nud|rape|suicid|incest|abuse|gore\b/;
   const kwOf = i => { const out = new Set(); for (const d of i.db || []) { const r = rowIx.get(d); ((r && r.details || {}).kw || []).forEach(k => out.add(k)); } return [...out]; };
+  // Tags about how something is made or played stay with it. Only tags about the world travel through a franchise: the Doom movie
+  // can borrow "demons" from the games, but not "fps".
+  const FORM = /^(fps|jrpg|rpg|p\+c|dos|fmv|cd-rom|\d+-bit|co-op|couch multiplayer|party game|quick to play|turn-based|boss fights|retro|retro styling|arcade|open world|long haul|fighting|beat 'em up|hack and slash|racing|sports|golf|tennis|puzzle|strategy|dungeon crawler|dungeons|metroidvania|movie tie-in|cartoon tie-in|motion controls|online|loot|stealth|challenging|level creator|building|pixel art|fast paced|first person|pinball|speedrun|card game|visual novel|point and click|light gun|rhythm|fitness|choices matter|life sim|story-driven|musical|dance|true story|so bad it's good|sitcom|feel-good|mascot platformer|crossover|christmas|halloween|over the top|survival|weird)$/;
+  let worldMap = new Map(), baseTags = new Map();
+  const storedWorlds = i => { const out = new Set(); for (const d of i.db || []) ((((rowIx.get(d) || {}).details) || {}).fr || []).forEach(x => out.add(x)); return [...out]; };
+  // A new title joins a franchise by itself when its name starts with one you have: "Doom", "Aliens", "Batman Begins"
+  function guessWorlds(i, names) { const t = fold(i.title).replace(/^the /, "") + " "; return names.filter(n => { const f = fold(n); return t.startsWith(f + " ") || t.startsWith(f + "s ") || (f.includes(" ") && (" " + t).includes(" " + f + " ")); }); }
+  const isSet = i => { for (const d of i.db || []) if ((((rowIx.get(d) || {}).details) || {}).frSet) return true; return false; };     // someone chose these by hand
+  function worldsOf(i) { ideas(); return [...worldMap].filter(([, l]) => l.includes(i)).map(x => x[0]); }
+  // tag -> how many of the franchise's titles have it, as an idea or as one of your own tags
+  function worldTags(name) {
+    const m = new Map(), l = worldMap.get(name) || [];
+    l.forEach(i => new Set([...(baseTags.get(i.id) || []), ...(note(i.id).t || [])]).forEach(t => { if (!FORM.test(t)) m.set(t, (m.get(t) || 0) + 1); }));
+    return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }
+  function setWorlds(i, names) {
+    const list = [...new Set(names.map(x => x.trim().toLowerCase().slice(0, 60)).filter(Boolean))].slice(0, 6);
+    cloud.rows.forEach(r => { if (i.db.includes(r.id)) { r.details = Object.assign({}, r.details, { fr: list, frSet: 1 }); if (!cloud.dirty.includes(r.id)) cloud.dirty.push(r.id); } }); saveCloud(); ideaMap = null; saveLib();
+  }
   let rowIx = new Map(), ideaMap = null, ideaFor = null, ideaText = new Map();
   // tag -> the titles it seems to fit, across every kind of media
   function ideas() {
     // your own tags count too: "snowboarding" looks for titles that mention snowboarding
     const mineToo = () => { allTags().forEach(t => { if (!ideaMap.has(t)) ideaMap.set(t, mentions(t)); }); return ideaMap; };
     if (ideaMap && ideaFor === items) return mineToo();
-    ideaText = new Map(); rowIx = new Map(cloudOn() ? cloud.rows.map(r => [r.id, r]) : []); const m = new Map(), put = (t, i) => { if (!m.has(t)) m.set(t, new Set()); m.get(t).add(i.id); };
+    baseTags = new Map(); worldMap = new Map();
+    ideaText = new Map(); rowIx = new Map(cloudOn() ? cloud.rows.map(r => [r.id, r]) : []); const m = new Map(), put = (t, i, passed) => { if (!m.has(t)) m.set(t, new Set()); m.get(t).add(i.id); if (!passed) { if (!baseTags.has(i.id)) baseTags.set(i.id, new Set()); baseTags.get(i.id).add(t); } };
     items.forEach(i => {
       const kw = kwOf(i), text = [i.title, i.desc, i.set, i.genres.join(" . "), kw.join(" . "), (insideOf.get(i.id) || []).map(x => x.title).join(" . ")].join(" . ").toLowerCase();
       ideaText.set(i.id, text); IDEAS.forEach(([t, re]) => { if (re.test(text)) put(t, i); });
       kw.forEach(k => { if (!JUNK.test(k) && k.split(" ").length <= 3 && !IDEAS.some(([t, re]) => t === k || re.test(k))) put(k, i); });
     });
-    ideaFor = items; ideaMap = m; return mineToo();
+    ideaFor = items; ideaMap = m;
+    const named = new Map(items.map(i => [i, storedWorlds(i)])), names = [...new Set([...named.values()].flat())];
+    items.forEach(i => { const w = isSet(i) || named.get(i).length ? named.get(i) : guessWorlds(i, names); w.forEach(n => { if (!worldMap.has(n)) worldMap.set(n, []); worldMap.get(n).push(i); }); });
+    // a tag spreads when a third of the franchise has it, so one Christmas special doesn't decorate everything
+    worldMap.forEach((l, n) => { l.forEach(i => put(n, i, true)); if (l.length < 2) return; const need = Math.max(1, Math.ceil(l.length / 3)); worldTags(n).filter(x => x[1] >= need).forEach(([t]) => l.forEach(i => put(t, i, true))); });
+    return mineToo();
   }
   function mentions(t) { const re = new RegExp("(^|[^a-z0-9])" + t.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&") + "($|[^a-z0-9])"); return new Set([...ideaText].filter(([, x]) => re.test(x)).map(x => x[0])); }
   function ideasFor(i) { const own = new Set(allTags()), have = note(i.id).t || []; return [...ideas()].filter(([t, set]) => set.has(i.id) && !have.includes(t)).map(([t, set]) => [t, set.size]).sort((a, b) => own.has(b[0]) - own.has(a[0]) || b[1] - a[1]).map(x => x[0]).slice(0, 12); }
@@ -2346,20 +2373,21 @@ const SUPABASE_TEST = {
         done++; since1++; kwState = `Finding ideas: ${done} looked up, ${jobs.length} to go. Keep this window open.`; say1(); if (since1 >= 25) keep();
       }
     };
-    if (jobs.length) { kwState = "Finding ideas for your movies and shows…"; say1(); await Promise.all([worker(), worker(), worker()]); if (done) { keep(); if (!stop) kwState = `Done: ideas looked up for ${done} more movies and shows.`; if (bulkOn && !bulkTag) drawBulk(); } }
+    if (jobs.length) { kwState = "Finding ideas for your movies and shows…"; say1(); await Promise.all([worker(), worker(), worker()]); if (done) { keep(); if (!stop) kwState = `Done: ideas looked up for ${done} more movies and shows.`; if (bulkOn && !bulkTag && !bulkWorld) drawBulk(); } }
     say1(); kwBusy = false;
   }
   // ----- the bulk window -----
-  let bulkOn = false, bulkTag = "", bulkFind = "", bulkMsg = null;
+  let bulkOn = false, bulkTag = "", bulkFind = "", bulkMsg = null, bulkBy = "tag", bulkWorld = "";
   const tBulk = document.getElementById("tBulk");
   function setBulk(on) {
-    bulkOn = on; bulkTag = ""; bulkFind = ""; bulkMsg = null; document.getElementById("tOne").setAttribute("aria-pressed", String(!on)); document.getElementById("tMany").setAttribute("aria-pressed", String(on));
+    bulkOn = on; bulkTag = ""; bulkWorld = ""; bulkFind = ""; bulkMsg = null; document.getElementById("tOne").setAttribute("aria-pressed", String(!on)); document.getElementById("tMany").setAttribute("aria-pressed", String(on));
     [tBody, tProgress, document.getElementById("tOnlyLbl")].forEach(x => { x.hidden = on; }); tBulk.hidden = !on; document.getElementById("taggerPop").scrollTop = 0;
     if (on) { drawBulk(); fetchKeywords(); } else renderTagger();
   }
   function drawBulk() {
     const add = (...x) => tBulk.append(...x), own = new Set(allTags()); tBulk.replaceChildren();
     if (bulkTag) return drawBulkTag(add);
+    if (bulkWorld) return drawBulkWorld(add);
     const find = el("input"), box = el("div", "bulktags"), form = el("form", "tagadd"); find.type = "text"; find.placeholder = "Find a tag, or type a new one"; find.autocomplete = "off"; find.setAttribute("autocapitalize", "none"); find.setAttribute("aria-label", "Find a tag, or type a new one"); find.value = bulkFind;
     const list = [...ideas()].map(([t, set]) => [t, [...set].filter(id => !(note(id).t || []).includes(t)).length]);
     const open = t => { bulkTag = t; bulkFind = ""; bulkMsg = null; drawBulk(); document.getElementById("taggerPop").scrollTop = 0; };
@@ -2371,8 +2399,35 @@ const SUPABASE_TEST = {
     };
     find.addEventListener("input", draw); form.addEventListener("submit", e => { e.preventDefault(); const q = find.value.trim().toLowerCase(); if (q) open(q.slice(0, 60)); }); form.append(find);
     const kn = el("p", "libnote", kwState); kn.id = "kwNote";
-    if (bulkMsg) { const d = el("div", "found"); d.append(el("p", null, bulkMsg.text), button("Undo", "btn", () => { const m = bulkMsg; bulkMsg = null; tagMany(m.ids, m.tag, false); drawBulk(); })); add(d); }
+    if (bulkMsg) { const d = el("div", "found"); d.append(el("p", null, bulkMsg.text), button("Undo", "btn", () => { const m = bulkMsg; bulkMsg = null; (m.pairs || [[m.ids, m.tag]]).forEach(([ids, t]) => tagMany(ids, t, false)); drawBulk(); })); add(d); }
+    const by = el("div", "seg"); [["tag", "By tag"], ["world", "By franchise"]].forEach(([k, n]) => { const b = button(n, "", () => { bulkBy = k; bulkFind = ""; bulkMsg = null; drawBulk(); }); b.setAttribute("aria-pressed", String(bulkBy === k)); by.append(b); }); add(by);
+    if (bulkBy === "world") return drawWorlds(add, kn);
     add(el("p", "libnote", "Pick a tag. The number is how many of your movies, shows and games it might fit."), form, box, kn); draw();
+  }
+  const KINDS = { movie: "🎬", tv: "📺", game: "🎮" }, mix = l => ["movie", "tv", "game"].map(k => [k, l.filter(i => i.kind === k).length]).filter(x => x[1]).map(([k, n]) => KINDS[k] + n).join(" ");
+  function drawWorlds(add, kn) {
+    ideas(); const box = el("div", "bulktags"), l = [...worldMap].filter(([, x]) => x.length > 1).sort((a, b) => new Set(b[1].map(i => i.kind)).size - new Set(a[1].map(i => i.kind)).size || b[1].length - a[1].length || a[0].localeCompare(b[0]));
+    l.forEach(([n, x]) => { const b = button(n, "", () => { bulkWorld = n; bulkMsg = null; drawBulk(); document.getElementById("taggerPop").scrollTop = 0; }); b.append(el("small", null, mix(x))); b.setAttribute("aria-label", `${n}, ${x.length} titles`); box.append(b); });
+    add(el("p", "libnote", l.length ? "Tag a whole world at once. The ones that cross movies, shows and games come first." : "No franchises yet. Open a title in the Library and fill in “Part of”."), box, kn);
+  }
+  function drawBulkWorld(add) {
+    const name = bulkWorld, l = (worldMap.get(name) || []).slice().sort((a, b) => a.kind.localeCompare(b.kind) || byName.compare(sortName(a), sortName(b))), picked = new Set(l.map(i => i.id)), on = new Set(), own = new Set(allTags());
+    const tagsBox = el("div", "bulktags"), list = el("div", "bulklist"), extra = [], form = el("form", "tagadd"), inp = el("input"), addB = button("Add", "btn", () => {}); addB.type = "submit";
+    const missing = t => l.filter(i => picked.has(i.id) && !(note(i.id).t || []).includes(t)).map(i => i.id);
+    const go = button("", "btn primary", () => {
+      const pairs = [...on].map(t => [missing(t), t]).filter(x => x[0].length); if (!pairs.length) return; pairs.forEach(([ids, t]) => tagMany(ids, t, true)); const n = new Set(pairs.flatMap(x => x[0])).size;
+      bulkMsg = { pairs, text: `✅ Added ${pairs.map(x => `“${x[1]}”`).join(", ")} to ${n} ${n === 1 ? "title" : "titles"}.` }; bulkWorld = ""; drawBulk(); document.getElementById("taggerPop").scrollTop = 0;
+    });
+    const count = () => { const n = new Set([...on].flatMap(missing)).size; go.disabled = !n; go.textContent = !on.size ? "Pick some tags" : !picked.size ? "Tick some titles" : !n ? "They all have those already" : `Add ${on.size} ${on.size === 1 ? "tag" : "tags"} to ${n} ${n === 1 ? "title" : "titles"}`; };
+    const drawTags = () => {
+      const ideas1 = [[name, l.length], ...worldTags(name).filter(x => x[0] !== name)], show = [...extra.map(t => [t, 0]), ...ideas1.filter(x => !extra.includes(x[0]) && (own.has(x[0]) || x[0] === name || x[1] >= Math.max(1, Math.ceil(l.length * 0.12))))].slice(0, 40);
+      tagsBox.replaceChildren(...show.map(([t]) => { const have = l.filter(i => (note(i.id).t || []).includes(t)).length, b = button(t, "", () => { if (on.has(t)) on.delete(t); else on.add(t); b.setAttribute("aria-pressed", String(on.has(t))); count(); }); b.setAttribute("aria-pressed", String(on.has(t))); if (have) b.append(el("small", null, have === l.length ? "on all" : `on ${have}`)); return b; }));
+    };
+    l.forEach(i => { const row = el("label"), c = el("input"); c.type = "checkbox"; c.checked = true; c.addEventListener("change", () => { if (c.checked) picked.add(i.id); else picked.delete(i.id); count(); }); row.append(c, el("span", null, i.title), el("small", null, `${KINDS[i.kind]} ${KIND_WORD[i.kind]} · ${(note(i.id).t || []).join(", ") || "no tags yet"}`)); list.append(row); });
+    inp.type = "text"; inp.placeholder = "Another tag for all of them"; inp.autocomplete = "off"; inp.setAttribute("autocapitalize", "none"); inp.setAttribute("aria-label", "Another tag for all of them"); form.append(inp, addB);
+    form.addEventListener("submit", e => { e.preventDefault(); inp.value.split(",").map(x => x.trim().toLowerCase().slice(0, 60)).filter(Boolean).forEach(t => { if (!extra.includes(t)) extra.unshift(t); on.add(t); }); inp.value = ""; drawTags(); count(); });
+    const bar = el("div", "bulkbar"); bar.append(button("← Back", "btn", () => { bulkWorld = ""; drawBulk(); }), go);
+    add(el("h3", "t-title", name), el("p", "libnote", `${mix(l)} · Tap the tags that fit the whole world.`), tagsBox, form, el("h3", "taglabel", "Goes on these. Untick any it shouldn't."), list, bar); drawTags(); count();
   }
   function drawBulkTag(add) {
     const tag = bulkTag, fit = ideas().get(tag) || mentions(tag), has = i => (note(i.id).t || []).includes(tag), left = items.filter(i => fit.has(i.id) && !has(i)).sort((a, b) => byName.compare(sortName(a), sortName(b))), already = items.filter(has).length;
@@ -3253,6 +3308,10 @@ const SUPABASE_TEST = {
     const gp = genrePicker(i); if (gp) libDetail.appendChild(gp);
     const ask = codePrompt(i); if (ask) libDetail.appendChild(ask);
     const inb = insideBox(i);
+    if (cloudOn() && i.db.length) {
+      const l = el("label", "partof", "Part of"), f = el("input"), dl = el("datalist"); f.type = "text"; f.placeholder = "A franchise, like star wars"; f.value = worldsOf(i).join(", "); f.setAttribute("list", "worldList"); f.autocomplete = "off"; f.setAttribute("autocapitalize", "none"); dl.id = "worldList"; dl.append(...[...worldMap.keys()].sort().map(n => { const o = el("option"); o.value = n; return o; }));
+      const save = () => { if (f.value.trim().toLowerCase() !== worldsOf(i).join(", ")) setWorlds(i, f.value.split(",")); }; f.addEventListener("change", save); f.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); f.blur(); } }); l.append(f, dl); libDetail.appendChild(l);
+    }
     // loan status
     const box = el("div", "libbox"); const l = loanOf(i);
     if (l) {

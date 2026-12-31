@@ -12,6 +12,13 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.6.9 — 2026-12-31
+
+### Added
+- Franchises: titles from the same world share tag ideas across movies, shows, games and anything added later. Tags about the world carry over; tags about how a game plays don't.
+- Tag in bulk by franchise: pick several tags and add them to the whole franchise at once.
+- "Part of" on each title's page, to set or fix its franchise. A new title joins by itself when its name starts with one you have.
+
 ## 0.6.8 — 2026-12-31
 
 ### Added

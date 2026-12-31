@@ -377,6 +377,10 @@
   .shelfbar { flex-wrap: wrap; } .shelfbar input { flex: 1 1 100%; } .shelfbar input[hidden] { display: none; }
   .appver small { display: block; margin-top: 0.4rem; opacity: 0.8; }
   .genrepick { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0; } .genrepick select { flex: 1; min-width: 0; }
+  .whichcase { font-weight: 700; margin: 0.3rem 0 0.5rem; color: var(--marquee); }
+  .insidelist { display: grid; gap: 0.3rem; } .insidelist > div { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  .insidelist .btn { flex: none; padding: 0.35rem 0.7rem; font-size: 0.9rem; }
+  .lib textarea { width: 100%; min-height: 9rem; font: inherit; font-size: 1rem; line-height: 1.5; padding: 0.55rem 0.7rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: rgba(0,0,0,0.2); color: var(--ink); }
   .firstscan { font-size: 1.1rem; padding: 0.9rem 1.2rem; width: 100%; }
   .shelfbar select { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: rgba(0,0,0,0.2); color: var(--ink); }
   .shelfdone { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; } .shelfdone[hidden] { display: none; }
@@ -840,6 +844,7 @@
           <select id="libSort" aria-label="Sort by"><option value="title">A to Z</option><option value="shelf">By shelf</option><option value="format">By format</option></select>
         </div>
         <button type="button" class="btn shelfbtn" id="shelfScan">🏷️ <span><b>Scan my shelf</b><small id="shelfCount"></small></span></button>
+        <button type="button" class="btn shelfbtn" id="draftBtn" hidden>🎮 <span><b>Check your game lists</b><small id="draftCount"></small></span></button>
         <p class="libnote" id="libFindNote"></p>
         <div class="letters" id="libLetters" role="group" aria-label="Jump to a letter" hidden></div>
         <div class="libresults" id="libResults"></div>
@@ -1050,13 +1055,15 @@ const SUPABASE_TEST = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.6.5";
+  const APP_VERSION = "0.6.6";
   const saved = load();
   // Holidays are stored with each title in the database. A new title gets one if its name gives it away.
   const HOLIDAY_HINTS = [[/christmas|\bxmas\b|santa claus/i, "Christmas"], [/halloween/i, "Halloween"], [/thanksgiving/i, "Thanksgiving"], [/\beaster\b/i, "Easter"],
     [/valentine'?s day/i, "Valentine's Day"], [/st\.? patrick'?s/i, "St. Patrick's Day"], [/new year'?s eve/i, "New Year's"], [/groundhog day/i, "Groundhog Day"]];
   const holidaysFor = title => HOLIDAY_HINTS.filter(([re]) => re.test(title)).map(x => x[1]);
   let episodeItems = [];
+  // Games inside a collection (BioShock 2 in BioShock: The Collection). The wheel spins these; everywhere else the case is one entry.
+  let insideItems = [], insideRows = [], insideOf = new Map(), byId = new Map();
   const HOLIDAY_ICON = { "Christmas": "🎄", "Halloween": "🎃", "Thanksgiving": "🦃", "New Year's": "🥂", "Valentine's Day": "💘", "St. Patrick's Day": "☘️", "Easter": "🐣", "Fourth of July": "🎆", "Groundhog Day": "⏰", "Holiday": "🎁" };
   // ---------- Library: loans, barcodes and titles added by scanning (kept apart from the reel settings) ----------
   const LIB = "shelfRoulette.library.v1" + SFX;
@@ -1138,19 +1145,22 @@ const SUPABASE_TEST = {
   function cloudItems() {
     const locName = new Map(cloud.locs.map(l => [l.id, l.name])), c = [], g = [];
     const live = cloud.rows.filter(x => !x.archived && x.in_reel).sort((a, b) => ((a.details || {}).n || 0) - ((b.details || {}).n || 0) || (a.id < b.id ? -1 : 1));
-    const eps = live.filter(x => x.category === "Episode");
-    live.forEach(x => { if (x.category !== "Episode") (x.kind === "game" ? g : c).push(dbToRow(x, locName)); });
+    const eps = live.filter(x => x.category === "Episode"); insideRows = live.filter(x => x.category === "Inside");
+    live.forEach(x => { if (x.category !== "Episode" && x.category !== "Inside") (x.kind === "game" ? g : c).push(dbToRow(x, locName)); });
     items = normalizeCollection(c).concat(normalizeGames(g));
     return eps.map(x => { const e = (x.details || {}).episode || {}; return [e.show, e.season, e.ep, e.name, e.holiday, x.id]; });
   }
 
   // Who has it: an app loan wins; otherwise the spreadsheet's "Loaned out", unless it was checked back in here
   function loanOf(i) {
-    if (i.parent) { const p = items.find(x => x.id === i.parent); return p ? loanOf(p) : null; }   // an episode is out when its show is
+    if (i.parent) { const p = byId.get(i.parent); return p ? loanOf(p) : null; }   // an episode is out when its show is
     const l = lib.loans[i.id]; if (l) return l;
     if (i.sheetOut && !lib.back[i.id]) return { to: "", out: 0, sheet: true };
+    if (i.setOnly) for (const id of Object.keys(lib.loans)) { const o = byId.get(id); if (o && o.setOnly && o.set === i.set && o.kind === i.kind) return Object.assign({}, lib.loans[id], { via: id }); }   // same box
     return null;
   }
+  const lentAs = i => { const l = loanOf(i); return l && l.via ? byId.get(l.via) : i; };   // the title the set's loan is recorded under
+  const setMates = i => i.setOnly ? items.filter(x => x.setOnly && x.set === i.set && x.kind === i.kind) : [];
   // Epilepsy-safe mode (no flashing, flickering, strobing or fast-moving reel). Off by default; once someone
   // turns it on, that device remembers it.
   let calm = saved.calm === true;
@@ -1297,8 +1307,17 @@ const SUPABASE_TEST = {
         formats: p.formats, locs: p.locs, genres: [h], holidays: [h], desc: "", edition: "", set: "", parent: p.id, db: db ? [db] : [],
         episode: { show, season: s, ep: e, name } });
     });
+    byId = new Map(items.map(i => [i.id, i])); insideItems = []; insideOf = new Map();
+    const rowOf = new Map(cloudOn() ? cloud.rows.map(r => [r.id, r]) : []), caseOf = new Map(items.flatMap(i => (i.db || []).map(d => [d, i])));
+    // is the box set the only place this title lives? (a film you also own by itself stays home when the set goes out)
+    items.forEach(i => { i.setOnly = !!i.set && (cloudOn() ? i.db.every(d => (rowOf.get(d) || {}).box_set === i.set) : i.formats.length === 1); });
+    if (cloudOn()) insideRows.forEach(x => {
+      const at = (x.details || {}).parent, p = caseOf.get(at); if (!p) return;
+      const it = { id: `game|in|${at}|${x.title.toLowerCase()}`, kind: "game", title: x.title, formats: p.formats, locs: p.locs, genres: p.genres, desc: "", edition: "", set: p.title, inside: p.title, parent: p.id, db: [x.id] };
+      insideItems.push(it); if (!insideOf.has(p.id)) insideOf.set(p.id, []); insideOf.get(p.id).push(it);
+    });
     dbOf = new Map(); appOf = new Map();
-    if (cloudOn()) items.concat(episodeItems).forEach(i => { if (i.db.length) { dbOf.set(i.id, i.db); i.db.forEach(x => appOf.set(x, i.id)); } });
+    if (cloudOn()) items.concat(episodeItems, insideItems).forEach(i => { if (i.db.length) { dbOf.set(i.id, i.db); i.db.forEach(x => appOf.set(x, i.id)); } });
   }
   rebuildItems();
 
@@ -1336,8 +1355,21 @@ const SUPABASE_TEST = {
     return [...seen].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
   }
   function note(id) { return notes[id] || { s: null, n: false, t: [] }; }
+  // A game in a collection has its own played mark; until it does, it follows the collection's
+  function noteOf(i) {
+    const n = note(i.id); if (!i.inside) return n; const p = note(i.parent);
+    return { s: n.s === 1 || n.s === 0 ? n.s : p.s, n: n.n || p.n, t: [...new Set([...(n.t || []), ...(p.t || [])])] };
+  }
+  // Each collection gets one spot on the wheel, and the spot shows a real game from it, picked fresh each time
+  function openCases(list, check) {
+    return list.map(i => {
+      const all = insideOf.get(i.id); if (!all) return i;
+      const ok = all.filter(x => !skipped.has(x.id) && (!check || passesNotes(x))), rested = ok.filter(x => !cooldown.has(x.id)), from = rested.length ? rested : ok;
+      return from.length ? from[rand(from.length)] : null;
+    }).filter(Boolean);
+  }
   function passesNotes(i) {
-    const n = note(i.id);
+    const n = noteOf(i);
     if (seenFilter === "unseen" && n.s === 1) return false;
     if (seenFilter === "seen" && n.s !== 1) return false;
     if (nostalgicOnly && !n.n) return false;
@@ -1348,16 +1380,16 @@ const SUPABASE_TEST = {
     if (mood && mood.mode === m) {
       const ids = new Set(mood.ids);
       const inMood = items.filter(i => i.kind === m && ids.has(i.id) && !skipped.has(i.id) && !loanOf(i) && i.formats.some(f => !off[m].has(f)));
-      if (inMood.length) return inMood;
+      if (inMood.length) return openCases(inMood, false);
     }
     // holiday episodes only spin when the reel is set to holidays only ("Just Christmas" and so on)
     const on = genresFor(m).map(x => x[0]).filter(g => !offGenre[m].has(g));
     const list = on.length && on.every(g => HOLIDAY_ICON[g]) ? items.concat(episodeItems) : items;
-    return list.filter(i => i.kind === m && !skipped.has(i.id) && !loanOf(i) && i.genres.some(g => !offGenre[m].has(g)) && i.formats.some(f => !off[m].has(f)) && passesNotes(i));
+    return openCases(list.filter(i => i.kind === m && !skipped.has(i.id) && !loanOf(i) && i.genres.some(g => !offGenre[m].has(g)) && i.formats.some(f => !off[m].has(f)) && (insideOf.has(i.id) || passesNotes(i))), true);
   }
   function pool(m = mode) {
     const base = basePool(m);
-    const ready = base.filter(i => !cooldown.has(i.id));
+    const ready = base.filter(i => !cooldown.has(i.id) && !(i.inside && cooldown.has(i.parent)));
     return ready.length ? ready : base;   // if everything is cooling down, let the list through
   }
   function startCooldown(item) {
@@ -1366,7 +1398,7 @@ const SUPABASE_TEST = {
       if (!id.startsWith(item.kind + "|")) continue;
       if (left <= 1) cooldown.delete(id); else cooldown.set(id, left - 1);
     }
-    cooldown.set(item.id, COOLDOWN);
+    cooldown.set(item.id, COOLDOWN); if (item.inside) cooldown.set(item.parent, COOLDOWN);   // the whole collection rests too
   }
 
   // ---------- Random ----------
@@ -1834,9 +1866,9 @@ const SUPABASE_TEST = {
     add(item.formats.join(" + "));
     const shownGenres = item.genres.filter(g => g !== "Unsorted");
     if (shownGenres.length) add(shownGenres.join(" / "));
-    if (item.locs && item.locs.length) add("Find it: " + item.locs.join(" or "));
+    if (!item.inside && item.locs && item.locs.length) add("Find it: " + item.locs.join(" or "));
     if (item.edition) add(item.edition);
-    if (item.set) add("In: " + item.set);
+    if (item.set && !item.inside) add("In: " + item.set);
     if (item.boxSet) add("Box set, pick a movie from it");
     const mine = document.createElement("div"); mine.className = "mine";
     const tagsEl = document.createElement("div"); tagsEl.className = "tags";
@@ -1863,7 +1895,9 @@ const SUPABASE_TEST = {
     if (punished) actions.append(again); else actions.append(again, skip);
     const blurb = document.createElement("p"); blurb.className = "blurb";
     if (item.desc) blurb.textContent = item.desc;
-    resultEl.append(h, facts, ...(item.desc ? [blurb] : []), mine, tagsEl, actions);
+    const inIt = document.createElement("p"); inIt.className = "whichcase";
+    if (item.inside) { const at = where(byId.get(item.parent) || item); inIt.textContent = `🎮 It's in ${item.inside}` + (at ? `, on ${at}.` : "."); }
+    resultEl.append(h, ...(item.inside ? [inIt] : []), facts, ...(item.desc ? [blurb] : []), mine, tagsEl, actions);
     if (punished) { const n = document.createElement("p"); n.className = "empty"; n.style.marginTop = "0.6rem"; n.textContent = "No skipping a punishment."; resultEl.appendChild(n); }
 
     startCooldown(item);
@@ -1889,7 +1923,7 @@ const SUPABASE_TEST = {
     three.forEach(it => {
       const b = document.createElement("button"); b.type = "button"; b.className = "choice";
       b.append(document.createTextNode(it.title));
-      const s = document.createElement("small"); s.textContent = [it.formats.join(" + "), it.edition].filter(Boolean).join(", ");
+      const s = document.createElement("small"); s.textContent = [it.formats.join(" + "), it.edition, it.inside ? "in " + it.inside : ""].filter(Boolean).join(", ");
       b.appendChild(s);
       b.addEventListener("click", () => { document.querySelectorAll(".row.win").forEach(r => r.classList.remove("win")); showResult(it); });
       list.appendChild(b);
@@ -2181,7 +2215,7 @@ const SUPABASE_TEST = {
     const list = tagList(), w = MODE_WORD[mode];
     const marked = list.filter(isMarked).length;
     tProgress.textContent = `${marked} of ${list.length} ${w[1]} marked seen or not seen.`;
-    let it = list.find(i => i.id === tCurrent);
+    let it = list.find(i => i.id === tCurrent) || insideItems.concat(episodeItems).find(i => i.id === tCurrent && i.kind === mode);
     if (!it || (tOnlyNew.checked && isMarked(it) && document.activeElement && !tBody.contains(document.activeElement))) {
       if (!it) { it = nextTarget(null, 1); tCurrent = it && it.id; }
     }
@@ -2916,7 +2950,7 @@ const SUPABASE_TEST = {
   const day = ts => ts ? new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) : "";
   const daysOut = ts => ts ? Math.max(0, Math.floor((Date.now() - ts) / 86400000)) : null;
   const prettyCode = c => c.length === 13 && c[0] === "0" ? c.slice(1) : c;
-  function itemById(id) { return items.find(i => i.id === id); }
+  function itemById(id) { return byId.get(id); }
   function where(i) { return (i.locs && i.locs.length) ? i.locs.join(" / ") : (i.kind === "game" && i.cond && !/loaned out/i.test(i.cond) ? i.cond : ""); }
   function borrowers() { const s = new Set(); lib.history.forEach(h => h[2] && s.add(h[2])); Object.values(lib.loans).forEach(l => l.to && s.add(l.to)); return [...s].sort(); }
   function search(q, kind, status) {
@@ -2930,7 +2964,7 @@ const SUPABASE_TEST = {
       if (status === "out" && !isOut) continue;
       const ft = fold(i.title);
       if (words.length) {
-        const hay = ft + " " + fold(i.set) + " " + fold(where(i)) + " " + fold(i.formats.join(" ")) + " " + fold(i.edition) + " " + fold((loanOf(i) || {}).to);
+        const hay = ft + " " + fold(i.set) + " " + fold(where(i)) + " " + fold(i.formats.join(" ")) + " " + fold(i.edition) + " " + fold((loanOf(i) || {}).to) + " " + fold((insideOf.get(i.id) || []).map(x => x.title).join(" "));
         if (!words.every(w => hay.includes(w))) continue;
       }
       let s = 0;
@@ -2967,7 +3001,9 @@ const SUPABASE_TEST = {
     for (let n = browse.shown; n < upto; n++) {
       const i = browse.list[n], g = browse.grouped ? groupOf(i, sort) : null;
       if (g !== null && g !== browse.last) { const h = el("h3", "grouphead", g); h.dataset.g = g; frag.append(h); browse.last = g; }
-      frag.append(rowFor(i, () => { browse.top = libPop.scrollTop; showDetail(i.id); libPop.scrollTop = 0; }));
+      const row = rowFor(i, () => { browse.top = libPop.scrollTop; showDetail(i.id); libPop.scrollTop = 0; }), w = browse.words || [];
+      const hit = w.length && !w.every(x => fold(i.title).includes(x)) && (insideOf.get(i.id) || []).find(x => w.every(y => fold(x.title).includes(y)));
+      if (hit) row.querySelector(".m").textContent += ` · has ${hit.title}`; frag.append(row);
     }
     browse.shown = upto; const old = libResults.querySelector(".more"); if (old) old.remove();
     if (upto < browse.list.length) { const m = button("Show more", "btn more", moreRows); frag.append(m); if (moreWatch) moreWatch.observe(m); }
@@ -2990,12 +3026,53 @@ const SUPABASE_TEST = {
       const names = new Map(list.map(i => [i, [sort === "title" ? "" : groupOf(i, sort), sortName(i)]]));
       list.sort((x, y) => { const X = names.get(x), Y = names.get(y); return (sort === "shelf" && ((X[0] === "No shelf recorded") - (Y[0] === "No shelf recorded"))) || byName.compare(X[0], Y[0]) || byName.compare(X[1], Y[1]); });
     }
-    browse = { key, list, shown: 0, last: null, grouped, top: browse.top };
+    browse = { key, list, shown: 0, last: null, grouped, top: browse.top, words: fold(q).split(" ").filter(w => w && w !== "the") };
+    draftButton();
     libFindNote.textContent = !items.length ? "Nothing here yet. Add your first title from ➕ Add." : list.length ? `${list.length.toLocaleString()} ${list.length === 1 ? "title" : "titles"}${status === "nocode" ? " without a barcode. Tap one, then scan its case" : ""}.` : status === "nocode" && !q ? "Every disc here has its barcode linked. 🎉" : "Nothing matches that. Try fewer words or a different filter.";
     libResults.replaceChildren(); do moreRows(); while (browse.shown < Math.min(keep, list.length));
     const letters = grouped && sort === "title" && list.length > STEP ? [...new Set(list.map(i => groupOf(i, sort)))] : [];
     libLetters.hidden = !letters.length; libLetters.replaceChildren(...letters.map(g => { const b = button(g, "", () => jumpTo(g)); b.setAttribute("aria-label", "Jump to " + (g === "#" ? "numbers" : g)); return b; }));
   }
+  // ----- what's inside a game collection -----
+  const draftOf = i => { for (const d of i.db || []) { const r = cloud.rows.find(x => x.id === d), l = r && (r.details || {}).draft; if (Array.isArray(l) && l.length) return l; } return null; };
+  function draftsLeft() { if (!cloudOn()) return []; const ids = new Set(cloud.rows.filter(r => !r.archived && Array.isArray((r.details || {}).draft) && r.details.draft.length).map(r => r.id)); return ids.size ? items.filter(i => i.db.some(d => ids.has(d)) && !insideOf.has(i.id)).sort((x, y) => byName.compare(sortName(x), sortName(y))) : []; }
+  function draftButton() { const n = draftsLeft().length; document.getElementById("draftBtn").hidden = !n; document.getElementById("draftCount").textContent = `${n} ${n === 1 ? "collection has" : "collections have"} a suggested list to look over`; }
+  function saveInside(i, titles) {
+    const seen1 = new Set(), want = titles.map(t => t.trim().slice(0, 200)).filter(t => t && !seen1.has(t.toLowerCase()) && seen1.add(t.toLowerCase())).slice(0, 120);
+    const home = i.db[0], mark = r => { if (!cloud.dirty.includes(r.id)) cloud.dirty.push(r.id); }, now = cloud.rows.filter(r => r.category === "Inside" && i.db.includes((r.details || {}).parent));
+    now.forEach(r => { if (!r.archived && !seen1.has(r.title.toLowerCase())) { r.archived = true; mark(r); } });
+    want.forEach((t, k) => {
+      let r = now.find(x => x.title.toLowerCase() === t.toLowerCase());
+      if (r) { if (r.archived || r.title !== t || r.details.n !== k) { r.archived = false; r.title = t; r.details = Object.assign({}, r.details, { n: k }); mark(r); } return; }
+      r = { id: uuid(), kind: "game", title: t, format: i.formats[0].slice(0, 60), category: "Inside", edition: null, box_set: i.title.slice(0, 300), condition: null, location_id: null, genres: [], description: null, details: { n: k, parent: home }, in_reel: true, archived: false };
+      cloud.rows.push(r); mark(r);
+    });
+    cloud.rows.forEach(r => { if (i.db.includes(r.id) && r.details && r.details.draft) { r.details = Object.assign({}, r.details); delete r.details.draft; mark(r); } });
+    saveCloud(); rebuildItems(); saveLib(); updatePool(); renderMineFilters();
+  }
+  function insideBox(i) {
+    if (!cloudOn() || i.kind !== "game" || !i.db.length || i.formats.includes("Arcade1Up")) return null;
+    const have = insideOf.get(i.id) || [], draft = have.length ? null : draftOf(i), box = el("div", "libbox insidebox"); box.append(el("h4", null, "🎮 What's inside"));
+    const edit = () => {
+      const t = el("textarea"), row = el("div", "trow"); t.setAttribute("aria-label", "Games in this collection, one per line"); t.value = (have.length ? have.map(x => x.title) : draft || []).join("\n"); t.rows = Math.min(16, Math.max(5, t.value.split("\n").length + 1));
+      row.append(button("Save the list", "btn primary", () => {
+        saveInside(i, t.value.split("\n")); showDetail(i.id); const b = libDetail.querySelector(".insidebox"), next = draft && draftsLeft()[0];
+        if (b && next) { const r = el("div", "trow"); r.append(button("Next list: " + next.title, "btn primary", () => { showDetail(next.id); openEdit(); })); b.append(r); }
+        if (b) b.scrollIntoView({ block: "nearest" });
+      }), button("Cancel", "btn", () => showDetail(i.id)));
+      box.replaceChildren(el("h4", null, "🎮 What's inside"), el("p", "libnote", draft ? "This is a suggestion. Check it against the case, fix anything that's wrong, then save. One game per line." : "One game per line."), t, row);
+    };
+    box.openEdit = edit;
+    if (have.length) {
+      const list = el("div", "insidelist");
+      have.forEach(x => { const r = el("div"), on = noteOf(x).s === 1, b = button(on ? "Played ✓" : "Played", "btn toggle", () => { setNote(x.id, { s: noteOf(x).s === 1 ? 0 : 1 }); showDetail(i.id); }); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", "Played " + x.title); r.append(el("span", null, x.title), b); list.append(r); });
+      box.append(el("p", "libnote", `${have.length} ${have.length === 1 ? "game" : "games"}. The wheel picks one of these.`), list, button("Edit the list", "link", edit));
+    } else if (draft) box.append(el("p", null, `Suggested: ${draft.length} games.`), button("Check the list", "btn primary", edit));
+    else box.append(el("p", "libnote", "More than one game in this case? List them, and the wheel will pick one of them."), button("List the games", "btn", edit));
+    return box;
+  }
+  const openEdit = () => { const b = libDetail.querySelector(".insidebox"); if (b) { b.openEdit(); b.scrollIntoView({ block: "nearest" }); } };
+  document.getElementById("draftBtn").addEventListener("click", () => { const i = draftsLeft()[0]; if (i) { browse.top = libPop.scrollTop; showDetail(i.id); openEdit(); } });
   // Link a scanned code to a title, checking first that it isn't already on a different one
   function linkCode(code, i) {
     const other = lib.upc[code] && lib.upc[code] !== i.id && itemById(lib.upc[code]);
@@ -3019,7 +3096,7 @@ const SUPABASE_TEST = {
     return box;
   }
   function lend(i, to, since) {
-    to = String(to || "").trim().slice(0, 60); if (!to) return false;
+    to = String(to || "").trim().slice(0, 60); if (!to) return false; i = lentAs(i);
     const prev = lib.loans[i.id];
     lib.loans[i.id] = { to, out: since !== undefined ? since : prev ? prev.out || 0 : (i.sheetOut && !lib.back[i.id] ? 0 : Date.now()), title: i.title };
     if (prev && prev.uid) lib.loans[i.id].uid = prev.uid;
@@ -3027,7 +3104,7 @@ const SUPABASE_TEST = {
     saveLib(); afterLibChange(); return true;
   }
   function checkIn(i) {
-    const l = loanOf(i); if (!l) return;
+    i = lentAs(i); const l = loanOf(i); if (!l) return;
     lib.history.push([i.id, i.title, l.to || "", l.out || 0, Date.now(), l.uid]);
     delete lib.loans[i.id];
     if (i.sheetOut) lib.back[i.id] = Date.now();
@@ -3039,7 +3116,7 @@ const SUPABASE_TEST = {
     if (detailId) showDetail(detailId); else if (libTab === "find") renderFind();
   }
   function renderOutCount() {
-    const n = items.filter(loanOf).length;
+    const n = items.filter(i => { const l = loanOf(i); return l && !l.via; }).length;
     document.getElementById("outCount").textContent = n ? "(" + n + ")" : "";
   }
   function nameField(placeholder, label) {
@@ -3063,16 +3140,17 @@ const SUPABASE_TEST = {
     if (i.desc) libDetail.appendChild(el("p", "blurb", i.desc));
     const gp = genrePicker(i); if (gp) libDetail.appendChild(gp);
     const ask = codePrompt(i); if (ask) libDetail.appendChild(ask);
+    const inb = insideBox(i);
     // loan status
     const box = el("div", "libbox"); const l = loanOf(i);
     if (l) {
-      box.appendChild(el("h4", null, "📤 Loaned out"));
+      box.appendChild(el("h4", null, "📤 Loaned out")); if (i.setOnly && setMates(i).length > 1) box.appendChild(el("p", "libnote", l.via ? `The whole set is out: ${i.set}. It was lent as ${byId.get(l.via).title}.` : `The whole set went with it: ${i.set}.`));
       const d = daysOut(l.out);
       box.appendChild(el("p", null, l.to ? `${l.to} has it${l.out ? ` since ${day(l.out)} (${d === 0 ? "today" : d === 1 ? "1 day" : d + " days"})` : ""}.` : "The spreadsheet says it's loaned out. Who has it?"));
       const back = button("✅ It's back on the shelf", "btn primary", () => checkIn(i));
       const row = el("div", "trow"); row.appendChild(back); box.appendChild(row);
       const who = nameField(l.to ? "Someone else has it now?" : "Who has it?", "Who has it");
-      const save = button(l.to ? "Change" : "Save", "btn", () => { if (lend(i, who.value)) {} });
+      const save = button(l.to ? "Change" : "Save", "btn", () => { lend(i, who.value); });
       who.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save.click(); } });
       const row2 = el("div", "trow"); row2.append(who, save); box.appendChild(row2);
       if (l.to) {
@@ -3082,7 +3160,7 @@ const SUPABASE_TEST = {
       }
       if (focusLend) setTimeout(() => back.focus({ preventScroll: true }), 0);
     } else {
-      box.appendChild(el("h4", null, "✅ On the shelf"));
+      box.appendChild(el("h4", null, "✅ On the shelf")); if (setMates(i).length > 1) box.appendChild(el("p", "libnote", `Lending this lends the whole set: ${i.set} (${setMates(i).length} titles).`));
       const who = nameField("Who's borrowing it?", "Who's borrowing it");
       const when = dateField(Date.now(), "Lent on"), lbl = el("label", "sincelbl", "Lent on "); lbl.append(when);
       const go = button("📤 Lend it", "btn primary", () => { if (!lend(i, who.value, readDate(when))) { who.focus(); who.placeholder = "Type a name first"; } });
@@ -3090,7 +3168,7 @@ const SUPABASE_TEST = {
       const row = el("div", "trow lendrow"); row.append(who, lbl, go); box.appendChild(row);
       if (focusLend) setTimeout(() => who.focus({ preventScroll: true }), 0);
     }
-    libDetail.appendChild(box);
+    libDetail.appendChild(box); if (inb) libDetail.appendChild(inb);
     // barcodes
     const cbox = el("div", "libbox"); cbox.appendChild(el("h4", null, "Barcodes"));
     const codes = Object.keys(lib.upc).filter(c => lib.upc[c] === i.id);
@@ -3114,7 +3192,7 @@ const SUPABASE_TEST = {
   function closeDetail() { detailId = null; libDetail.hidden = true; libSearchBox.hidden = false; renderFind(); libPop.scrollTop = browse.top; }
   function renderOut() {
     libOut.replaceChildren();
-    const out = items.filter(loanOf);
+    const out = items.filter(i => { const l = loanOf(i); return l && !l.via; });   // a set is listed once
     if (!out.length) { libOut.appendChild(el("p", "libnote", "Everything's home. 🎉 Lend something from 🔎 Find.")); return; }
     const groups = new Map();
     out.forEach(i => { const k = loanOf(i).to || ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
@@ -3122,7 +3200,7 @@ const SUPABASE_TEST = {
       libOut.appendChild(el("h3", "grouphead", k ? `${k} (${groups.get(k).length})` : "Not sure who (the spreadsheet says it's out)"));
       groups.get(k).forEach(i => {
         const r = el("div", "outrow"); const l = loanOf(i); const d = daysOut(l.out);
-        const row = rowFor(i);
+        const row = rowFor(i); if (i.setOnly) row.querySelector(".m").textContent += ` · with the rest of ${i.set}`;
         row.querySelector(".badge").textContent = l.out ? (d === 0 ? "Today" : d === 1 ? "1 day" : d + " days") : "Out";
         r.append(row, button("✅ Back", "btn", () => checkIn(i)));
         libOut.appendChild(r);
@@ -3499,7 +3577,7 @@ const SUPABASE_TEST = {
     return (out.length > 1 ? out.filter(g => g !== "Other") : out).slice(0, 2);
   }
   let genreBusy = false, genreOff = false;
-  const wantsGenre = x => (x.kind === "movie" || x.kind === "tv") && !(x.genres || []).length && !x.archived && x.in_reel && x.category !== "Episode" && !(x.details || {}).looked;
+  const wantsGenre = x => (x.kind === "movie" || x.kind === "tv") && !(x.genres || []).length && !x.archived && x.in_reel && x.category !== "Episode" && x.category !== "Inside" && !(x.details || {}).looked;
   async function fillGenres() {
     if (genreBusy || genreOff || !cloudOn() || !session || session.dead) return; genreBusy = true; let changed = false;
     try {

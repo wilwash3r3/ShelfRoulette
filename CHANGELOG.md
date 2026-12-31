@@ -12,6 +12,16 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.6.6 — 2026-12-31
+
+### Added
+- Game collections on the wheel: it lands on a real game, then says which collection it's in and which shelf. Each collection keeps one spot, with a different game picked each time.
+- What's inside: list the games in a collection, and mark each one played on its own. Suggested lists wait for you to check them before anything is saved.
+- Search finds a game by the collection it's in.
+
+### Fixed
+- Lending one film from a box set now takes the whole set out, and bringing any of them back returns the set. A film you also own by itself stays on the shelf.
+
 ## 0.6.5 — 2026-12-30
 
 ### Added

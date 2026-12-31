@@ -12,6 +12,17 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.6.3 — 2026-12-30
+
+### Added
+- 🏷️ Scan my shelf, in the Library: the camera stays open while you link one case after another. Pick a shelf to choose from its titles, undo a wrong link, and set new titles aside to add at the end.
+
+### Changed
+- A scan now leads to one question. If the lookup's name matches a title you own: "Is this yours?" If it isn't on your shelf: "This looks new." If the lookup doesn't know it: "Which title is this?" You answer once per case; after that, scanning opens the title.
+
+### Fixed
+- The Add form no longer shows when it should be closed.
+
 ## 0.6.2 — 2026-12-30
 
 ### Security

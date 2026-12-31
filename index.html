@@ -370,6 +370,22 @@
   .found { background: rgba(31,157,132,0.15); border: 1px solid #1f9d84; border-radius: 12px; padding: 0.6rem 0.8rem; margin: 0.6rem 0; }
   .scanpop { position: fixed; inset: 0; z-index: 66; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4,3,12,0.82); }
   .scanpop[hidden] { display: none; }
+  .scancard { max-height: 100%; overflow-y: auto; }
+  .scanpop.asking .scanview, .scanpop.asking #scanTypeForm, .scanpop.asking #scanMsg, .scanpop.asking .shelfbar { height: 0; aspect-ratio: auto; margin: 0; padding: 0; overflow: hidden; visibility: hidden; }
+  .scanpop.shelfmode .scanview { aspect-ratio: 16 / 10; }
+  .shelfbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; font-size: 0.92rem; } .shelfbar[hidden] { display: none; }
+  .shelfbar select { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: rgba(0,0,0,0.2); color: var(--ink); }
+  .shelfdone { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; } .shelfdone[hidden] { display: none; }
+  .shelfdone p { margin: 0; font-size: 0.92rem; color: var(--muted); } .shelfdone .btn { flex: none; }
+  .shelfbtn { display: flex; align-items: center; gap: 0.6rem; width: 100%; margin-top: 0.6rem; text-align: left; } .shelfbtn[hidden] { display: none; }
+  .shelfbtn small { display: block; font-weight: 400; color: var(--muted); }
+  .addform[hidden] { display: none; }
+  .ask h3 { margin: 0.3rem 0 0.1rem; font-size: 1.15rem; }
+  .ask .askpick { margin: 0.5rem 0 0.7rem; }
+  .ask .asktitle { font-size: 1.35rem; font-weight: 700; margin: 0; line-height: 1.25; }
+  .ask .trow .btn { min-height: 2.75rem; }
+  .ask input[type=search] { width: 100%; }
+  .ask .libresults { margin: 0.5rem 0; }
   .scancard { width: 100%; max-width: 480px; background: var(--panel); color: var(--ink); border: 1px solid var(--panel-edge); border-radius: 16px; padding: 1rem; }
   .scanview { position: relative; aspect-ratio: 4 / 3; background: #000; border-radius: 12px; overflow: hidden; }
   .scanview video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -810,6 +826,7 @@
           <select id="libKind" aria-label="Show"><option value="">Everything</option><option value="movie">Movies</option><option value="tv">Shows</option><option value="game">Games</option></select>
           <select id="libStatus" aria-label="Status"><option value="">In or out</option><option value="in">On the shelf</option><option value="out">Loaned out</option></select>
         </div>
+        <button type="button" class="btn shelfbtn" id="shelfScan">🏷️ <span><b>Scan my shelf</b><small id="shelfCount"></small></span></button>
         <p class="libnote" id="libFindNote"></p>
         <div class="libresults" id="libResults"></div>
       </div>
@@ -854,9 +871,12 @@
 <div class="scanpop" id="scanPop" role="dialog" aria-modal="true" aria-labelledby="scanTitle" hidden>
   <div class="scancard">
     <div class="sheet-head"><h2 id="scanTitle">📷 Scan a barcode</h2><button type="button" class="sheet-close" id="scanClose" aria-label="Stop scanning">×</button></div>
+    <div class="shelfbar" id="shelfBar" hidden><label for="shelfSel">Which shelf?</label><select id="shelfSel"></select></div>
     <div class="scanview" id="scanView" data-off><video id="scanVideo" playsinline muted></video><div class="scanline"></div><span class="livebadge">● Camera on</span></div>
     <p class="libnote" id="scanMsg" aria-live="polite">Starting the camera…</p>
     <form class="libsearch" id="scanTypeForm"><input type="text" inputmode="numeric" id="scanType" placeholder="Or type the numbers" aria-label="Type the barcode numbers" autocomplete="off"><button class="btn" type="submit">Go</button></form>
+    <div id="scanAsk" aria-live="polite"></div>
+    <div class="shelfdone" id="shelfDone" hidden><p id="shelfTally" aria-live="polite"></p><button type="button" class="btn primary" id="shelfEnd">Done</button></div>
   </div>
 </div>
 <div class="quizpop safeask" id="safeAsk" role="alertdialog" aria-modal="true" aria-labelledby="safeAskTitle" aria-describedby="safeAskText" hidden>
@@ -1016,7 +1036,7 @@ const SUPABASE_TEST = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.6.2";
+  const APP_VERSION = "0.6.3";
   const saved = load();
   // Holidays are stored with each title in the database. A new title gets one if its name gives it away.
   const HOLIDAY_HINTS = [[/christmas|\bxmas\b|santa claus/i, "Christmas"], [/halloween/i, "Halloween"], [/thanksgiving/i, "Thanksgiving"], [/\beaster\b/i, "Easter"],
@@ -2915,9 +2935,9 @@ const SUPABASE_TEST = {
   }
   function renderFind() {
     const q = libQ.value.trim(), kind = libKind.value, status = libStatus.value;
-    libResults.replaceChildren();
+    libResults.replaceChildren(); shelfButton();
     if (!q && !status) {
-      libFindNote.textContent = `Search ${items.length.toLocaleString()} titles by name, box set or shelf, or tap 📷 Scan and point at a barcode you've linked.`;
+      libFindNote.textContent = `Search ${items.length.toLocaleString()} titles by name, box set or shelf, or tap 📷 Scan and point at the barcode on a case.`;
       return;
     }
     const found = search(q, kind, status);
@@ -3082,14 +3102,16 @@ const SUPABASE_TEST = {
     const st = scanVideo.srcObject; if (st && st.getTracks) st.getTracks().forEach(tr => tr.stop());
     scanVideo.srcObject = null; scanView.setAttribute("data-off", "");
   }
-  function closeScanner() { stopCamera(); scanPop.hidden = true; scanCb = null; }
+  function closeScanner() { stopCamera(); scanPop.hidden = true; scanCb = null; if (shelf) endShelf(); }
   function gotCode(code) {
+    if (shelf) { shelfCode(code); return; }
     const cb = scanCb; closeScanner();
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
     try { ding(); } catch (e) {}
     if (cb) cb(code);
   }
   function seen(raw) {
+    if (shelf && shelf.busy) return;                       // still answering about the last case
     const c = String(raw || "").replace(/\D/g, "");
     if (!/^(\d{8}|\d{12,14})$/.test(c) || !checksumOK(c)) return;
     if (c === lastRead) readCount++; else { lastRead = c; readCount = 1; }
@@ -3139,6 +3161,7 @@ const SUPABASE_TEST = {
   scanPop.addEventListener("click", e => { if (e.target === scanPop) closeScanner(); });
   document.getElementById("scanTypeForm").addEventListener("submit", e => {
     e.preventDefault();
+    if (shelf) shelf.last = "";
     const c = normCode(document.getElementById("scanType").value);
     if (!c) { scanMsg.textContent = "That doesn't look like a barcode. It's the 12 or 13 numbers printed under the bars."; return; }
     gotCode(c);
@@ -3195,6 +3218,63 @@ const SUPABASE_TEST = {
       .replace(/\s+[-–:,+\/|]+\s*$/g, "").replace(/^[-–:,+\/|\s]+/, "").replace(/\s{2,}/g, " ").trim();
     return { kind, format, title, edition: ed };
   }
+  // Compare what the lookup called it with what's on the shelf. 100 = the same name.
+  const words = t => fold(String(t || "").replace(/[(\[]\s*(19|20)\d\d\s*[)\]]/g, " ")).split(" ").filter(w => w && !/^(the|a|an)$/.test(w));
+  function nameScore(a, b) {
+    if (!a.length || !b.length) return 0;
+    const A = " " + a.join(" ") + " ", B = " " + b.join(" ") + " "; if (A === B) return 100;
+    const num = x => x.filter(w => /^\d+$/.test(w)), na = num(a), nb = num(b);
+    let s = A.includes(B) ? 55 + 40 * b.length / a.length : B.includes(A) ? 50 + 40 * a.length / b.length : 80 * a.filter(w => b.includes(w)).length / Math.max(a.length, b.length);
+    if (na.some(n => !nb.includes(n)) || nb.some(n => !na.includes(n))) s -= 40;   // "Shrek 2" isn't "Shrek"
+    return s;
+  }
+  const yearIn = t => (String(t || "").match(/[(\[]\s*((?:19|20)\d\d)\s*[)\]]/) || [])[1];
+  function matchTitles(g, place) {
+    const y = yearIn(g.raw), a = words(g.title), linked = new Set(Object.values(lib.upc));
+    return items.map(i => {
+      const iy = yearIn(i.title), name = nameScore(a, words(i.title)) - (y && iy && y !== iy ? 40 : 0); let s = name;   // a remake isn't the original
+      if ((g.kind === "Game") !== (i.kind === "game")) s *= 0.5;
+      if (i.formats.includes(g.format)) s += 6;
+      if (linked.has(i.id)) s -= 8;
+      if (place && (i.locs || []).includes(place)) s += 5;
+      if (i.formats.every(f => f === "Digital" || f === "Arcade1Up")) s -= 40;
+      return { i, s, name };
+    }).filter(x => x.s >= 50).sort((x, y) => y.s - x.s || x.i.title.localeCompare(y.i.title));
+  }
+  // The one question after a scan: "Is this yours?" when there's a good match, otherwise "Which title is this?"
+  //   o.linked(item)  after they pick   ·   o.add(guess)  it isn't in the collection   ·   o.skip  shelf mode only
+  function askTitle(box, code, info, o) {
+    const g = info.err ? null : Object.assign(guessFrom(info), { raw: info.raw }), found = g && g.title ? matchTitles(g, o.place) : [];
+    const pick = i => { lib.upc[code] = i.id; saveLib(); o.linked(i); };
+    const card = el("div", "ask"); box.replaceChildren(card);
+    const extra = row => { if (o.skip) row.append(button("Skip", "btn", o.skip)); return row; };
+    const search1 = () => {
+      card.replaceChildren(el("h3", null, "Which title is this?"));
+      card.append(el("p", "libnote", g ? `The barcode says “${info.raw}”.` : (info.err === "limit" ? "Today's free lookups are used up, so" : info.err === "notfound" ? "The lookup service doesn't know this barcode, but" : "The lookup didn't answer, so") + " you only have to tell me once. After that, scanning finds it."));
+      const q = el("input"), list = el("div", "libresults"); q.type = "search"; q.placeholder = "Type a few letters"; q.autocomplete = "off"; q.setAttribute("aria-label", "Search your titles");
+      const draw = () => {
+        const linked = new Set(Object.values(lib.upc)), t = q.value.trim();
+        const hits = t ? search(t, "", "").slice(0, 6) : found.length ? found.slice(0, 5).map(x => x.i)
+          : o.place ? items.filter(i => (i.locs || []).includes(o.place) && !linked.has(i.id)).sort((x, y) => x.title.localeCompare(y.title)) : [];
+        list.replaceChildren(...hits.map(i => rowFor(i, () => pick(i))));
+        if (t && !hits.length) list.append(el("p", "libnote", "Nothing on your shelf matches that."));
+      };
+      q.addEventListener("input", draw); draw();
+      const row = el("div", "trow"); row.append(button("➕ It's not in my collection", "btn", () => o.add(g)));
+      if (o.place && !found.length) card.append(q, extra(row), list); else card.append(q, list, extra(row));   // a whole shelf is a long list, so keep the buttons in reach
+      if (!found.length) q.focus({ preventScroll: true });
+    };
+    const best = found[0], sure = best && best.name >= 80 && (!found[1] || best.name === 100 || best.s - found[1].s >= 5);
+    if (sure) {
+      const i = best.i, p = el("div", "askpick"), row = el("div", "trow"), yes = button("✅ Yes, that's it", "btn primary", () => pick(i));
+      p.append(el("p", "asktitle", i.title), el("p", "libnote", [KIND_WORD[i.kind], i.formats.join(" + "), where(i)].filter(Boolean).join(" · ")));
+      row.append(yes, button("No, it's something else", "btn", search1)); card.append(el("h3", null, "Is this yours?"), p, extra(row)); yes.focus({ preventScroll: true });
+    } else if (g && g.title && !found.length) {
+      const p = el("div", "askpick"), row = el("div", "trow"), add = button("➕ Add it", "btn primary", () => o.add(g));
+      p.append(el("p", "asktitle", g.title), el("p", "libnote", [g.kind, g.format, g.edition].filter(Boolean).join(" · ")));
+      row.append(add, button("I have it under another name", "btn", search1)); card.append(el("h3", null, "This looks new"), p, extra(row)); add.focus({ preventScroll: true });
+    } else search1();
+  }
   function handleCode(code, from) {
     const id = lib.upc[code]; const it = id && itemById(id);
     if (it) {
@@ -3208,35 +3288,72 @@ const SUPABASE_TEST = {
     unknownCode(code);
   }
   async function unknownCode(code) {
-    setLibTab("add"); addForm.hidden = true; addInfo.replaceChildren();
-    document.getElementById("addCode").value = prettyCode(code);
-    addInfo.appendChild(el("p", "libnote", `Barcode ${prettyCode(code)} isn't linked to anything yet. Looking it up…`));
-    const info = await lookupUPC(code);
-    addInfo.replaceChildren();
-    let guess = { kind: "Movie", format: "DVD", title: "" };
-    if (info.err) {
-      addInfo.appendChild(el("p", "libnote", info.err === "limit" ? "The free barcode lookup has hit its limit for today. Type the title below instead." :
-        info.err === "notfound" ? `The barcode database doesn't know ${prettyCode(code)}. Type the title below.` : "Couldn't reach the barcode database from here. Type the title below."));
-    } else {
-      guess = guessFrom(info);
-      const p = el("p", null); p.append("Looks like: ", el("strong", null, info.raw)); addInfo.appendChild(p);
-    }
-    // Maybe it's already on the shelf (a copy you logged before scanning was a thing)
-    const box = el("div", "libbox"); box.appendChild(el("h4", null, "Already on your shelf? Link this barcode to it"));
-    const q = el("input"); q.type = "search"; q.placeholder = "Search your titles"; q.setAttribute("aria-label", "Search your titles to link"); q.value = guess.title; q.autocomplete = "off";
-    const list = el("div", "libresults"); list.style.marginTop = "0.5rem";
-    const draw = () => {
-      list.replaceChildren();
-      const hits = q.value.trim() ? search(q.value, "", "").slice(0, 5) : [];
-      if (!hits.length) { list.appendChild(el("p", "libnote", q.value.trim() ? "No match in your collection, so it's probably new." : "Type to search.")); return; }
-      hits.forEach(i => list.appendChild(rowFor(i, () => { lib.upc[code] = i.id; saveLib(); showDetail(i.id, true); })));
-    };
-    q.addEventListener("input", draw); box.append(q, list); draw();
-    addInfo.appendChild(box);
-    const row = el("div", "trow");
-    row.appendChild(button("➕ It's new, add it", "btn primary", () => { box.remove(); row.remove(); fillForm(guess, code); }));
-    addInfo.appendChild(row);
+    setLibTab("find", true); detailId = null; addForm.hidden = true; addInfo.replaceChildren();
+    libSearchBox.hidden = true; libDetail.hidden = false;
+    const wait = el("p", "libnote", `Looking up ${prettyCode(code)}…`), box = el("div"); box.append(wait);
+    libDetail.replaceChildren(button("← Back to the list", "link", closeDetail), box);
+    const info = await lookupUPC(code); if (!box.isConnected) return;      // they moved on while it was loading
+    askTitle(box, code, info, { linked: i => showDetail(i.id, true), add: g => addNew(g, code) });
   }
+  function addNew(g, code) {
+    detailId = null; libDetail.hidden = true; libSearchBox.hidden = false; setLibTab("add"); addInfo.replaceChildren();
+    fillForm(g || { kind: "Movie", format: "DVD", title: "" }, code);
+  }
+
+  // ----- Scan my shelf: the camera stays open and you go case by case -----
+  let shelf = null, aside = [];     // aside: scanned cases that turned out not to be in the collection yet
+  const shelfSel = document.getElementById("shelfSel"), scanAsk = document.getElementById("scanAsk"), shelfTally = document.getElementById("shelfTally");
+  const onDisc = i => !i.formats.every(f => f === "Digital" || f === "Arcade1Up");
+  function linkedCount() { const l = new Set(Object.values(lib.upc)), d = items.filter(onDisc); return [d.filter(i => l.has(i.id)).length, d.length]; }
+  function shelfButton() {
+    const [n, all] = linkedCount(); document.getElementById("shelfScan").hidden = !all;
+    document.getElementById("shelfCount").textContent = n ? `${n.toLocaleString()} of ${all.toLocaleString()} titles open with a scan` : "Link each case once, then a scan opens it";
+  }
+  function startShelf() {
+    const places = [...new Set(items.flatMap(i => i.locs || []))].filter(p => !/^digital/i.test(p)).sort();
+    shelfSel.replaceChildren(new Option("Any shelf", ""), ...places.map(p => new Option(p, p)));
+    shelf = { busy: false, last: "", at: 0, n: 0, limit: false }; aside = [];
+    scanPop.classList.add("shelfmode"); document.getElementById("scanTitle").textContent = "🏷️ Scan my shelf";
+    document.getElementById("shelfBar").hidden = places.length < 2; document.getElementById("shelfDone").hidden = false; scanAsk.replaceChildren();
+    tally1(); openScanner(() => {});
+  }
+  function tally1(text, undo) {
+    const [n, all] = linkedCount();
+    shelfTally.replaceChildren(text ? text + " " : "", ...(undo ? [button("Undo", "link", undo), " "] : []), `${n.toLocaleString()} of ${all.toLocaleString()} linked.`);
+  }
+  function shelfNext(text, undo) {
+    shelf.busy = false; shelf.at = Date.now(); lastRead = ""; readCount = 0; scanAsk.replaceChildren(); scanPop.classList.remove("asking");
+    document.getElementById("scanType").value = ""; tally1(text, undo);
+    try { if (scanVideo.srcObject && scanVideo.paused) scanVideo.play().catch(() => {}); } catch (e) {}
+  }
+  async function shelfCode(code) {
+    // the camera is usually still pointing at the case you just answered about
+    if (shelf.busy || (code === shelf.last && Date.now() - shelf.at < 8000)) return;
+    const my = shelf; my.busy = true; my.last = code; try { ding(); } catch (e) {} try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    const it = itemById(lib.upc[code]); if (it) { shelfNext(`✓ ${it.title} is already linked.`); return; }
+    shelfTally.textContent = "Looking it up…";
+    const info = my.limit ? { err: "limit" } : await lookupUPC(code); if (shelf !== my) return;
+    if (info.err === "limit") my.limit = true;
+    tally1(); scanPop.classList.add("asking");
+    askTitle(scanAsk, code, info, { place: shelfSel.value, skip: () => shelfNext("Skipped."),
+      linked: i => { my.n++; shelfNext(`✓ ${i.title}.`, () => { delete lib.upc[code]; saveLib(); my.n--; my.last = ""; shelfNext("Undone."); }); },
+      add: g => { aside.push({ g, code }); shelfNext("Set aside to add at the end."); } });
+  }
+  function endShelf() {
+    const n = shelf.n; shelf = null; scanPop.classList.remove("asking", "shelfmode"); scanAsk.replaceChildren();
+    document.getElementById("shelfBar").hidden = true; document.getElementById("shelfDone").hidden = true; document.getElementById("scanTitle").textContent = "📷 Scan a barcode";
+    shelfButton();
+    if (aside.length) { setLibTab("add"); addForm.hidden = true; addInfo.replaceChildren(); drawAside(); }
+    else if (libTab === "find" && !detailId) { renderFind(); if (n) libFindNote.textContent = `Nice. ${n} ${n === 1 ? "title" : "titles"} linked.`; }
+  }
+  function drawAside() {
+    if (!aside.length) return;
+    const box = el("div", "libbox"); box.append(el("h4", null, `Set aside while scanning: ${aside.length} to add`));
+    aside.forEach(x => { const r = el("div", "addrow"); r.append(el("span", null, (x.g && x.g.title) || "Barcode " + prettyCode(x.code)), button("Add", "btn", () => { aside = aside.filter(y => y !== x); addNew(x.g, x.code); })); box.append(r); });
+    addInfo.append(box);
+  }
+  document.getElementById("shelfScan").addEventListener("click", startShelf);
+  document.getElementById("shelfEnd").addEventListener("click", closeScanner);
   // ----- add form -----
   let formCode = "";
   const fKind = document.getElementById("fKind"), fTitle = document.getElementById("fTitle"), fFormat = document.getElementById("fFormat");
@@ -3258,7 +3375,7 @@ const SUPABASE_TEST = {
     addForm.scrollIntoView({ block: "nearest" });
   }
   document.getElementById("addManual").addEventListener("click", () => { addInfo.replaceChildren(); fillForm({ kind: "Movie", format: "DVD", title: "" }, ""); });
-  document.getElementById("fCancel").addEventListener("click", () => { addForm.hidden = true; addInfo.replaceChildren(); });
+  document.getElementById("fCancel").addEventListener("click", () => { addForm.hidden = true; addInfo.replaceChildren(); drawAside(); });
   addForm.addEventListener("submit", e => {
     e.preventDefault();
     const title = fTitle.value.trim().slice(0, 200), format = fFormat.value.trim().slice(0, 40);
@@ -3273,7 +3390,7 @@ const SUPABASE_TEST = {
     rebuildItems(); saveLib(); renderChips(); renderGenres(); updatePool(); renderOutCount();
     addForm.hidden = true; addInfo.replaceChildren();
     const f = el("div", "found"); f.append(el("p", null, `Added ${title}. It's in the reel now.`), button("Open it", "btn", () => showDetail(id)));
-    addInfo.appendChild(f);
+    addInfo.appendChild(f); drawAside();
     document.getElementById("addCode").value = ""; formCode = ""; renderAdded();
   });
   function renderAdded() {

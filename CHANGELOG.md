@@ -12,6 +12,21 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.7.0 — 2026-12-31
+
+Needs the database update in `03_v070.sql` first.
+
+### Added
+- Edit any title: name, kind, genre, format, shelf, edition, box set and description. Marks, tags, loans, barcodes and dates stay attached. You can also remove a copy or a whole title, with Undo.
+- "Do I own this?" checks a scan or a typed name against your collection without adding or linking anything. Shortcut: `#own`.
+- Leftovers: what still needs a barcode, shelf, genre or loan details, with barcode progress for each shelf. Titles with no shelf can be filed many at a time.
+- Stats: totals, formats, genres, shelves and who borrows most.
+- Watch history: log the dates you watched or played something, and skip recent ones on the wheel. Only you see your dates.
+- Weekly backups inside the database. The last 8 are kept, and you can put one back from Settings → Manage.
+
+### Fixed
+- A change made while the previous one was still being sent could be lost.
+
 ## 0.6.9 — 2026-12-31
 
 ### Added

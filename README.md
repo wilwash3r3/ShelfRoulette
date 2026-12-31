@@ -10,7 +10,7 @@ A slot-machine picker for movie night, show night or game night, built from my o
 | --- | --- |
 | `index.html` | The whole app: lobby, reel, mood quiz, library, scanner, sign-in |
 | Supabase (Postgres database) | The master copy of the collection, once it has been imported |
-| `01_setup.sql`, `02_stage1.sql` | Build the database and its privacy rules. Run in that order |
+| `01_setup.sql`, `02_stage1.sql`, `03_v070.sql` | Build the database and its privacy rules. Run in that order |
 | `upc-lookup.ts` | Server function that looks up barcodes |
 | `title-info.ts` | Server function that gets genres from TMDB |
 | `CHANGELOG.md` | What changed in each version |
@@ -19,7 +19,7 @@ The app works from a copy saved on the device, so it opens fast and works with n
 
 ## Setting up the database
 
-1. In Supabase, open **SQL Editor → New query**. Run `01_setup.sql`, then `02_stage1.sql`. Both are safe to run again; if you re-run the first, re-run the second after it.
+1. In Supabase, open **SQL Editor → New query**. Run `01_setup.sql`, then `02_stage1.sql`, then `03_v070.sql`. All are safe to run again; if you re-run one, re-run the ones after it.
 2. Open **Edge Functions**, create a function named `upc-lookup`, paste in `upc-lookup.ts` and deploy it. Turn **Verify JWT** off for it: the function checks the sign-in itself. There are no keys to paste.
    Do the same with `title-info` and `title-info.ts`. For genres, get a free API key from themoviedb.org and add it under **Edge Functions → Secrets** as `TMDB_KEY`. Without it, genres are left blank.
 3. Near the top of the script in `index.html`, set `SUPABASE` to your own project's URL and publishable key.
@@ -42,6 +42,7 @@ Open an address, then **Share → Add to Home Screen**.
 | `#movie`, `#show`, `#game` | The reel, set to that kind |
 | `#surprise` | A random spin of anything |
 | `#library`, `#scan` | The library, or its Add tab |
+| `#own` | "Do I own this?" |
 | `#signin` | Your collection and account |
 | `#join=CODE` | An invitation to a collection |
 

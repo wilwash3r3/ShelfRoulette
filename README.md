@@ -12,6 +12,7 @@ A slot-machine picker for movie night, show night or game night, built from my o
 | Supabase (Postgres database) | The master copy of the collection, once it has been imported |
 | `01_setup.sql`, `02_stage1.sql` | Build the database and its privacy rules. Run in that order |
 | `upc-lookup.ts` | Server function that looks up barcodes |
+| `title-info.ts` | Server function that gets genres from TMDB |
 | `CHANGELOG.md` | What changed in each version |
 
 The app works from a copy saved on the device, so it opens fast and works with no signal. Changes are sent when there's a connection.
@@ -20,6 +21,7 @@ The app works from a copy saved on the device, so it opens fast and works with n
 
 1. In Supabase, open **SQL Editor → New query**. Run `01_setup.sql`, then `02_stage1.sql`. Both are safe to run again; if you re-run the first, re-run the second after it.
 2. Open **Edge Functions**, create a function named `upc-lookup`, paste in `upc-lookup.ts` and deploy it. Turn **Verify JWT** off for it: the function checks the sign-in itself. There are no keys to paste.
+   Do the same with `title-info` and `title-info.ts`. For genres, get a free API key from themoviedb.org and add it under **Edge Functions → Secrets** as `TMDB_KEY`. Without it, genres are left blank.
 3. Near the top of the script in `index.html`, set `SUPABASE` to your own project's URL and publishable key.
 4. Open the app, then **Sign in → Start a collection**. It starts empty; add titles in the Library by scanning or typing. To bring in a spreadsheet, load its CSV under **Settings → Update the title list** before signing in.
 5. On every other device, sign in with the same email.
@@ -47,7 +49,7 @@ Open an address, then **Share → Add to Home Screen**.
 
 - Signed-out visitors can read nothing in the database. Signed-in people see only collections they belong to, and only their own marks.
 - Nobody can see a collection without being invited. Invite links work until the owner cancels them, and anyone who joins can see and change the whole collection. The owner can remove people.
-- Barcode lookups send only the barcode number to upcitemdb.com.
+- Barcode lookups send only the barcode number to upcitemdb.com. Genre lookups send only the title and year to TMDB.
 - No titles, loans or names are stored in this repository or in the page.
 
 ## Backups

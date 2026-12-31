@@ -374,6 +374,10 @@
   .scanpop.asking .scanview, .scanpop.asking #scanTypeForm, .scanpop.asking #scanMsg, .scanpop.asking .shelfbar { height: 0; aspect-ratio: auto; margin: 0; padding: 0; overflow: hidden; visibility: hidden; }
   .scanpop.shelfmode .scanview { aspect-ratio: 16 / 10; }
   .shelfbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; font-size: 0.92rem; } .shelfbar[hidden] { display: none; }
+  .shelfbar { flex-wrap: wrap; } .shelfbar input { flex: 1 1 100%; } .shelfbar input[hidden] { display: none; }
+  .appver small { display: block; margin-top: 0.4rem; opacity: 0.8; }
+  .genrepick { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0; } .genrepick select { flex: 1; min-width: 0; }
+  .firstscan { font-size: 1.1rem; padding: 0.9rem 1.2rem; width: 100%; }
   .shelfbar select { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: rgba(0,0,0,0.2); color: var(--ink); }
   .shelfdone { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; } .shelfdone[hidden] { display: none; }
   .shelfdone p { margin: 0; font-size: 0.92rem; color: var(--muted); } .shelfdone .btn { flex: none; }
@@ -798,7 +802,7 @@
       <button type="button" class="btn" id="resetData">Clear the loaded list</button>
       <p class="status" id="dataStatus"></p>
     </details>
-    <p class="appver">Shelf Roulette <span id="appVersion"></span> · <a href="https://github.com/wilwash3r3/ShelfRoulette/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a></p>
+    <p class="appver">Shelf Roulette <span id="appVersion"></span> · <a href="https://github.com/wilwash3r3/ShelfRoulette/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a><br><small>Genres for scanned movies and shows come from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</small></p>
   </div>
 </div>
 <div class="sheet" id="accountPop" role="dialog" aria-modal="true" aria-labelledby="acctTitle" hidden>
@@ -881,7 +885,7 @@
 <div class="scanpop" id="scanPop" role="dialog" aria-modal="true" aria-labelledby="scanTitle" hidden>
   <div class="scancard">
     <div class="sheet-head"><h2 id="scanTitle">📷 Scan a barcode</h2><button type="button" class="sheet-close" id="scanClose" aria-label="Stop scanning">×</button></div>
-    <div class="shelfbar" id="shelfBar" hidden><label for="shelfSel">Which shelf?</label><select id="shelfSel"></select></div>
+    <div class="shelfbar" id="shelfBar" hidden><label for="shelfSel">Which shelf?</label><select id="shelfSel"></select><input type="text" id="shelfNew" placeholder="Name the shelf" aria-label="New shelf name" maxlength="80" autocomplete="off" hidden></div>
     <div class="scanview" id="scanView" data-off><video id="scanVideo" playsinline muted></video><div class="scanline"></div><span class="livebadge">● Camera on</span></div>
     <p class="libnote" id="scanMsg" aria-live="polite">Starting the camera…</p>
     <form class="libsearch" id="scanTypeForm"><input type="text" inputmode="numeric" id="scanType" placeholder="Or type the numbers" aria-label="Type the barcode numbers" autocomplete="off"><button class="btn" type="submit">Go</button></form>
@@ -1046,7 +1050,7 @@ const SUPABASE_TEST = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.6.4";
+  const APP_VERSION = "0.6.5";
   const saved = load();
   // Holidays are stored with each title in the database. A new title gets one if its name gives it away.
   const HOLIDAY_HINTS = [[/christmas|\bxmas\b|santa claus/i, "Christmas"], [/halloween/i, "Halloween"], [/thanksgiving/i, "Thanksgiving"], [/\beaster\b/i, "Easter"],
@@ -1107,10 +1111,10 @@ const SUPABASE_TEST = {
   function dbToRow(x, locName) {
     const d = x.details || {}, g = x.genres || [], loc = locName.get(x.location_id) || "";
     const r = x.kind === "game"
-      ? [x.title, x.format || "", x.edition || "", loc || x.condition || "", g[0] || "", x.description || ""]
+      ? [x.title, x.format || "", x.edition || "", x.condition || "", g[0] || "", x.description || ""]
       : [x.title, x.format || "", x.category || "", x.edition || "", x.box_set || "", x.condition || "", g[0] || "", g[1] || "",
         d.where ? "Digital: " + d.where : loc, x.description || ""];
-    r.db = x.id; r.hol = Array.isArray(d.holidays) ? d.holidays : [];
+    r.loc = loc; r.db = x.id; r.hol = Array.isArray(d.holidays) ? d.holidays : [];
     return r;
   }
   // ...and the other way: a list-shaped row -> a database row
@@ -1202,7 +1206,7 @@ const SUPABASE_TEST = {
       if (!title || /super mario history/i.test(title)) continue;
       const sheetOut = /loaned out/i.test(r[3] || "");   // the spreadsheet says it's lent out
       const key = "game|" + platform.toLowerCase() + "|" + title.toLowerCase();
-      if (!map.has(key)) map.set(key, { id: key, title, kind: "game", formats: [platform], edition: (r[2] || "").trim(), set: "", genre: (r[4] || "").trim() || "Unsorted", genres: [(r[4] || "").trim() || "Unsorted"], desc: (r[5] || "").trim(), cond: (r[3] || "").trim(), sheetOut, db: [] });
+      if (!map.has(key)) map.set(key, { id: key, title, kind: "game", formats: [platform], edition: (r[2] || "").trim(), set: "", genre: (r[4] || "").trim() || "Unsorted", genres: [(r[4] || "").trim() || "Unsorted"], desc: (r[5] || "").trim(), cond: (r[3] || "").trim(), sheetOut, locs: r.loc ? [r.loc] : [], db: [] });
       if (r.db) map.get(key).db.push(r.db);
     }
     return [...map.values()];
@@ -3057,6 +3061,7 @@ const SUPABASE_TEST = {
       .filter(Boolean).forEach(x => facts.appendChild(el("li", null, x)));
     libDetail.appendChild(facts);
     if (i.desc) libDetail.appendChild(el("p", "blurb", i.desc));
+    const gp = genrePicker(i); if (gp) libDetail.appendChild(gp);
     const ask = codePrompt(i); if (ask) libDetail.appendChild(ask);
     // loan status
     const box = el("div", "libbox"); const l = loanOf(i);
@@ -3322,18 +3327,30 @@ const SUPABASE_TEST = {
     const search1 = () => {
       card.replaceChildren(el("h3", null, "Which title is this?"));
       card.append(el("p", "libnote", g ? `The barcode says “${info.raw}”.` : (info.err === "limit" ? "Today's free lookups are used up, so" : info.err === "notfound" ? "The lookup service doesn't know this barcode, but" : "The lookup didn't answer, so") + " you only have to tell me once. After that, scanning finds it."));
+      const isNew = button("➕ It's not in my collection", "btn", () => edit(Object.assign({}, g || lastAdd, { title: g ? g.title : q.value.trim() })));
       const q = el("input"), list = el("div", "libresults"); q.type = "search"; q.placeholder = "Type a few letters"; q.autocomplete = "off"; q.setAttribute("aria-label", "Search your titles");
       const draw = () => {
         const linked = new Set(Object.values(lib.upc)), t = q.value.trim();
         const hits = t ? search(t, "", "").slice(0, 6) : found.length ? found.slice(0, 5).map(x => x.i)
           : o.place ? items.filter(i => (i.locs || []).includes(o.place) && !linked.has(i.id)).sort((x, y) => x.title.localeCompare(y.title)) : [];
         list.replaceChildren(...hits.map(i => rowFor(i, () => pick(i))));
+        isNew.textContent = t && !g ? `➕ Add “${t.length > 24 ? t.slice(0, 24) + "…" : t}” as new` : "➕ It's not in my collection";
         if (t && !hits.length) list.append(el("p", "libnote", "Nothing on your shelf matches that."));
       };
       q.addEventListener("input", draw); draw();
-      const row = el("div", "trow"); row.append(button("➕ It's not in my collection", "btn", () => o.add(g)));
+      const row = el("div", "trow"); row.append(isNew);
       if (o.place && !found.length) card.append(q, extra(row), list); else card.append(q, list, extra(row));   // a whole shelf is a long list, so keep the buttons in reach
       if (!found.length) q.focus({ preventScroll: true });
+    };
+    const edit = g2 => {
+      if (o.edit) { o.edit(g2); return; }
+      const f = el("form", "addform"), t = field("Title", { type: "text", required: "", maxlength: "200", autocomplete: "off" }), k = el("label", null, "Kind"), ks = el("select"), m = field("Format or platform", { type: "text", required: "", maxlength: "40", list: "fFormatList", autocomplete: "off" }), row = el("div", "trow"), go = button("➕ Add it", "btn primary", () => {});
+      [["Movie", "Movie"], ["TV Show", "TV show"], ["Game", "Game"]].forEach(([v, n]) => ks.append(new Option(n, v))); k.append(ks);
+      t.input.value = g2.title || ""; ks.value = g2.kind; m.input.value = g2.format || ""; fKind.value = ks.value; fillLists();
+      ks.addEventListener("change", () => { fKind.value = ks.value; fillLists(); if ((ks.value === "Game") !== /^(?!DVD|Blu-ray|4K UHD|VHS|Digital).+/.test(m.input.value)) m.input.value = ks.value === "Game" ? "" : "DVD"; });
+      go.type = "submit"; row.append(go); f.append(t, k, m, extra(row));
+      f.addEventListener("submit", e => { e.preventDefault(); if (t.input.value.trim() && m.input.value.trim()) o.add(Object.assign({}, g2, { title: t.input.value.trim(), kind: ks.value, format: m.input.value.trim() })); });
+      card.replaceChildren(el("h3", null, "Add a new title"), f); if (!t.input.value) t.input.focus({ preventScroll: true });
     };
     const best = found[0], sure = best && best.name >= 80 && (!found[1] || best.name === 100 || best.s - found[1].s >= 5);
     if (sure) {
@@ -3341,9 +3358,9 @@ const SUPABASE_TEST = {
       p.append(el("p", "asktitle", i.title), el("p", "libnote", [KIND_WORD[i.kind], i.formats.join(" + "), where(i)].filter(Boolean).join(" · ")));
       row.append(yes, button("No, it's something else", "btn", search1)); card.append(el("h3", null, "Is this yours?"), p, extra(row)); yes.focus({ preventScroll: true });
     } else if (g && g.title && !found.length) {
-      const p = el("div", "askpick"), row = el("div", "trow"), add = button("➕ Add it", "btn primary", () => o.add(g));
+      const p = el("div", "askpick"), row = el("div", "trow"), add = button("➕ Yes, add it", "btn primary", () => o.add(g));
       p.append(el("p", "asktitle", g.title), el("p", "libnote", [g.kind, g.format, g.edition].filter(Boolean).join(" · ")));
-      row.append(add, button("I have it under another name", "btn", search1)); card.append(el("h3", null, "This looks new"), p, extra(row)); add.focus({ preventScroll: true });
+      row.append(add, button("Fix it first", "btn", () => edit(g)), button("I have it under another name", "btn", search1)); card.append(el("h3", null, "New to your collection. Add it?"), p, extra(row)); add.focus({ preventScroll: true });
     } else search1();
   }
   function handleCode(code, from) {
@@ -3364,7 +3381,8 @@ const SUPABASE_TEST = {
     const wait = el("p", "libnote", `Looking up ${prettyCode(code)}…`), box = el("div"); box.append(wait);
     libDetail.replaceChildren(button("← Back to the list", "link", closeDetail), box);
     const info = await lookupUPC(code); if (!box.isConnected) return;      // they moved on while it was loading
-    askTitle(box, code, info, { linked: i => showDetail(i.id, true), add: g => addNew(g, code) });
+    askTitle(box, code, info, { linked: i => showDetail(i.id, true), edit: g => addNew(g, code),
+      add: g => { const a = addTitle(g, "", code); showDetail(a.id); const f = el("div", "found"); f.append(el("p", null, `✅ Added ${g.title}. It's in the reel now.`)); libDetail.querySelector("h3").after(f); } });
   }
   function addNew(g, code) {
     detailId = null; libDetail.hidden = true; libSearchBox.hidden = false; setLibTab("add"); addInfo.replaceChildren();
@@ -3372,29 +3390,41 @@ const SUPABASE_TEST = {
   }
 
   // ----- Scan my shelf: the camera stays open and you go case by case -----
-  let shelf = null, aside = [];     // aside: scanned cases that turned out not to be in the collection yet
+  let shelf = null, lastAdd = { kind: "Movie", format: "DVD" };
   const shelfSel = document.getElementById("shelfSel"), scanAsk = document.getElementById("scanAsk"), shelfTally = document.getElementById("shelfTally");
   const onDisc = i => !i.formats.every(f => f === "Digital" || f === "Arcade1Up");
   function linkedCount() { const has = covered(), d = items.filter(onDisc); return [d.filter(has).length, d.length]; }
   function shelfButton() {
-    const [n, all] = linkedCount(); document.getElementById("shelfScan").hidden = !all;
-    document.getElementById("shelfCount").textContent = n ? `${n.toLocaleString()} of ${all.toLocaleString()} titles open with a scan` : "Link each case once, then a scan opens it";
+    const [n, all] = linkedCount(); document.getElementById("shelfScan").hidden = !!items.length && !all;
+    document.getElementById("shelfCount").textContent = n ? `${n.toLocaleString()} of ${all.toLocaleString()} titles open with a scan` : all ? "Link each case once, then a scan opens it" : "Point the camera at a case to add it";
   }
+  const shelfNew = document.getElementById("shelfNew"), NEWSHELF = "+new";
+  const shelfPlace = () => shelfSel.value === NEWSHELF ? shelfNew.value.trim().slice(0, 80) : shelfSel.value;
+  shelfSel.addEventListener("change", () => { shelfNew.hidden = shelfSel.value !== NEWSHELF; if (!shelfNew.hidden) shelfNew.focus(); });
   function startShelf() {
     const places = [...new Set(items.flatMap(i => i.locs || []))].filter(p => !/^digital/i.test(p)).sort();
-    shelfSel.replaceChildren(new Option("Any shelf", ""), ...places.map(p => new Option(p, p)));
-    shelf = { busy: false, last: "", at: 0, n: 0, limit: false }; aside = [];
+    shelfSel.replaceChildren(new Option("Don't set a shelf", ""), ...places.map(p => new Option(p, p)), new Option("＋ New shelf…", NEWSHELF)); shelfNew.hidden = true; shelfNew.value = "";
+    shelf = { busy: false, last: "", at: 0, n: 0, limit: false };
     scanPop.classList.add("shelfmode"); document.getElementById("scanTitle").textContent = "🏷️ Scan my shelf";
-    document.getElementById("shelfBar").hidden = places.length < 2; document.getElementById("shelfDone").hidden = false; scanAsk.replaceChildren();
+    document.getElementById("shelfBar").hidden = false; document.getElementById("shelfDone").hidden = false; scanAsk.replaceChildren();
     tally1(); openScanner(() => {});
   }
-  function tally1(text, undo) {
-    const [n, all] = linkedCount();
-    shelfTally.replaceChildren(text ? text + " " : "", ...(undo ? [button("Undo", "link", undo), " "] : []), `${n.toLocaleString()} of ${all.toLocaleString()} linked.`);
+  // Put a title's discs on a shelf. A blank spot is filled in; a different shelf is only changed if they say so.
+  function fileOn(i, place, force) {
+    if (!place || !cloudOn()) return null;
+    const rows = cloud.rows.filter(r => i.db.includes(r.id) && !(r.details || {}).where && r.format !== "Digital"), cur = (i.locs || []).filter(l => !/^digital/i.test(l));
+    if (!rows.length || cur.includes(place)) return null;
+    if (cur.length && !force) return { was: cur.join(" / ") };
+    const id = cloudLoc(place), old = rows.map(r => [r.id, r.location_id]); const put = m => { cloud.rows.forEach(r => { if (m.has(r.id)) { r.location_id = m.get(r.id); if (!cloud.dirty.includes(r.id)) cloud.dirty.push(r.id); } }); saveCloud(); rebuildItems(); saveLib(); };
+    put(new Map(rows.map(r => [r.id, id]))); return { undo: () => put(new Map(old)) };
   }
-  function shelfNext(text, undo) {
+  function tally1(text, ...acts) {
+    const [n, all] = linkedCount();
+    shelfTally.replaceChildren(text ? text + " " : "", ...acts.filter(Boolean).flatMap(([l, fn]) => [button(l, "link", fn), " "]), all ? `${n.toLocaleString()} of ${all.toLocaleString()} linked.` : "Nothing added yet.");
+  }
+  function shelfNext(text, ...acts) {
     shelf.busy = false; shelf.at = Date.now(); lastRead = ""; readCount = 0; scanAsk.replaceChildren(); scanPop.classList.remove("asking");
-    document.getElementById("scanType").value = ""; tally1(text, undo);
+    document.getElementById("scanType").value = ""; tally1(text, ...acts);
     try { if (scanVideo.srcObject && scanVideo.paused) scanVideo.play().catch(() => {}); } catch (e) {}
   }
   async function shelfCode(code) {
@@ -3406,22 +3436,20 @@ const SUPABASE_TEST = {
     const info = my.limit ? { err: "limit" } : await lookupUPC(code); if (shelf !== my) return;
     if (info.err === "limit") my.limit = true;
     tally1(); scanPop.classList.add("asking");
-    askTitle(scanAsk, code, info, { place: shelfSel.value, skip: () => shelfNext("Skipped."),
-      linked: i => { my.n++; shelfNext(`✓ ${i.title}.`, () => { delete lib.upc[code]; saveLib(); my.n--; my.last = ""; shelfNext("Undone."); }); },
-      add: g => { aside.push({ g, code }); shelfNext("Set aside to add at the end."); } });
+    const place = shelfPlace(), undone = () => { my.n--; my.last = ""; shelfNext("Undone."); };
+    askTitle(scanAsk, code, info, { place, skip: () => shelfNext("Skipped."),
+      linked: i => {
+        my.n++; const f = fileOn(i, place), undo = () => { delete lib.upc[code]; saveLib(); if (f && f.undo) f.undo(); undone(); };
+        if (f && f.was) shelfNext(`✓ ${i.title}. It's listed on ${f.was}.`, ["Move it here", () => { const m = fileOn(itemById(i.id), place, true); shelfNext(`✓ ${i.title} moved to ${place}.`, m && ["Undo", () => { m.undo(); undo(); }]); }], ["Undo", undo]);
+        else shelfNext(`✓ ${i.title}${f ? ", filed on " + place : ""}.`, ["Undo", undo]);
+      },
+      add: g => { const a = addTitle(g, place, code); lastAdd = { kind: g.kind, format: g.format }; my.n++; shelfNext(`✓ Added ${g.title}.`, ["Undo", () => { a.undo(); undone(); }]); } });
   }
   function endShelf() {
     const n = shelf.n; shelf = null; scanPop.classList.remove("asking", "shelfmode"); scanAsk.replaceChildren();
     document.getElementById("shelfBar").hidden = true; document.getElementById("shelfDone").hidden = true; document.getElementById("scanTitle").textContent = "📷 Scan a barcode";
     shelfButton();
-    if (aside.length) { setLibTab("add"); addForm.hidden = true; addInfo.replaceChildren(); drawAside(); }
-    else if (libTab === "find" && !detailId) { renderFind(); if (n) libFindNote.textContent = `Nice. ${n} ${n === 1 ? "title" : "titles"} linked.`; }
-  }
-  function drawAside() {
-    if (!aside.length) return;
-    const box = el("div", "libbox"); box.append(el("h4", null, `Set aside while scanning: ${aside.length} to add`));
-    aside.forEach(x => { const r = el("div", "addrow"); r.append(el("span", null, (x.g && x.g.title) || "Barcode " + prettyCode(x.code)), button("Add", "btn", () => { aside = aside.filter(y => y !== x); addNew(x.g, x.code); })); box.append(r); });
-    addInfo.append(box);
+    if (libTab === "find" && !detailId) { renderFind(); if (n) libFindNote.textContent = `Nice. ${n} ${n === 1 ? "case" : "cases"} done.`; }
   }
   document.getElementById("shelfScan").addEventListener("click", startShelf);
   document.getElementById("shelfEnd").addEventListener("click", closeScanner);
@@ -3446,22 +3474,64 @@ const SUPABASE_TEST = {
     addForm.scrollIntoView({ block: "nearest" });
   }
   document.getElementById("addManual").addEventListener("click", () => { addInfo.replaceChildren(); fillForm({ kind: "Movie", format: "DVD", title: "" }, ""); });
-  document.getElementById("fCancel").addEventListener("click", () => { addForm.hidden = true; addInfo.replaceChildren(); drawAside(); });
+  document.getElementById("fCancel").addEventListener("click", () => { addForm.hidden = true; addInfo.replaceChildren(); });
+  function addTitle(g, loc, code) {
+    const title = g.title.slice(0, 200), format = g.format.slice(0, 40), ed = (g.edition || "").slice(0, 120), genre = (g.genre || "").slice(0, 40); let entry, id, rid = "";
+    if (g.kind === "Game") { entry = { k: "g", row: [title, format, ed, loc, genre, ""] }; id = "game|" + format.toLowerCase() + "|" + title.toLowerCase(); }
+    else { entry = { k: "c", row: [title, format, g.kind, ed, "", "", genre, "", loc, ""] }; id = (g.kind === "TV Show" ? "tv|" : "movie|") + title.toLowerCase(); }
+    entry.upc = code || ""; entry.at = Date.now();
+    if (cloudOn()) rid = cloudAdd(entry.k, entry.row); else lib.added.push(entry);
+    if (code) lib.upc[code] = id;
+    const show = () => { rebuildItems(); saveLib(); renderChips(); renderGenres(); updatePool(); renderOutCount(); };
+    show(); fillGenres();
+    return { id, undo: () => {
+      if (code) delete lib.upc[code];
+      if (rid) { const x = cloud.rows.find(r => r.id === rid); if (x) { x.archived = true; if (!cloud.dirty.includes(rid)) cloud.dirty.push(rid); saveCloud(); } } else lib.added = lib.added.filter(y => y !== entry);
+      show();
+    } };
+  }
+  // ----- genres for new movies and shows, from TMDB by way of our own server function -----
+  const TMDB_MOVIE = { 27: "Horror", 37: "Western", 16: "Animation", 878: "Sci-Fi & Fantasy", 14: "Sci-Fi & Fantasy", 10402: "Music & Docs", 99: "Music & Docs", 35: "Comedy", 10749: "Romance", 28: "Action", 53: "Thriller & Crime", 80: "Thriller & Crime", 9648: "Thriller & Crime", 12: "Action", 10751: "Family", 18: "Drama", 36: "Drama", 10752: "Drama" };
+  const TMDB_TV = { 16: "Animation", 37: "Western", 10765: "Sci-Fi & Fantasy", 35: "Comedy", 80: "Crime", 9648: "Crime", 10762: "Kids & Family", 10751: "Kids & Family", 18: "Drama", 10768: "Drama", 10766: "Drama", 10759: "Other", 99: "Other", 10763: "Other", 10764: "Other", 10767: "Other" };
+  const TMDB_ORDER = [27, 37, 16, 878, 14, 10765, 10402, 99, 35, 10749, 28, 80, 53, 9648, 10762, 12, 10751, 18, 36, 10752, 10768, 10766, 10759, 10763, 10764, 10767];
+  function genresFromTMDB(j, kind) {
+    const map = kind === "tv" ? TMDB_TV : TMDB_MOVIE, out = [...new Set(TMDB_ORDER.filter(n => j.genres.includes(n)).map(n => kind === "tv" && n === 16 && j.anime ? "Anime" : map[n]).filter(Boolean))];
+    return (out.length > 1 ? out.filter(g => g !== "Other") : out).slice(0, 2);
+  }
+  let genreBusy = false, genreOff = false;
+  const wantsGenre = x => (x.kind === "movie" || x.kind === "tv") && !(x.genres || []).length && !x.archived && x.in_reel && x.category !== "Episode" && !(x.details || {}).looked;
+  async function fillGenres() {
+    if (genreBusy || genreOff || !cloudOn() || !session || session.dead) return; genreBusy = true; let changed = false;
+    try {
+      for (let x; (x = cloud.rows.find(wantsGenre));) {
+        const kind = x.kind, name = x.title, y = yearIn(name), j = await api("/functions/v1/title-info", { method: "POST", body: { title: name.replace(/[(\[]\s*(19|20)\d\d\s*[)\]]/g, " ").trim(), kind, year: y } });
+        const g = j && j.found ? genresFromTMDB(j, kind) : [];
+        cloud.rows.forEach(r => {     // look the rows up again: a sync may have replaced them while we waited
+          if (r.kind !== kind || r.title !== name || !wantsGenre(r)) return;
+          r.genres = g; r.details = Object.assign({}, r.details, { looked: 1 }, j && j.found ? { tmdb: j.id, year: Number(j.year) || null } : {});
+          if (j && j.found && !r.description && j.overview) r.description = j.overview;
+          if (!cloud.dirty.includes(r.id)) cloud.dirty.push(r.id);
+        });
+        changed = true; saveCloud();
+      }
+    } catch (e) { if (e.status === 503) genreOff = true; }    // not connected yet: try again next time the app opens
+    genreBusy = false; if (changed) { rebuildItems(); saveLib(); refreshAll(); }
+  }
+  function genrePicker(i) {
+    if (!cloudOn() || i.genres.some(g => g !== "Unsorted") || !i.db.length) return null;
+    const l = el("label", "genrepick", "Genre"), sel = el("select"); sel.append(new Option("Pick one", ""), ...GENRE_ORDER[i.kind].filter(g => g !== "Unsorted" && !HOLIDAY_ICON[g]).map(g => new Option(g, g)));
+    sel.addEventListener("change", () => { if (!sel.value) return; cloud.rows.forEach(r => { if (i.db.includes(r.id)) { r.genres = [sel.value]; if (!cloud.dirty.includes(r.id)) cloud.dirty.push(r.id); } }); saveCloud(); rebuildItems(); saveLib(); sel.blur(); renderChips(); renderGenres(); updatePool(); showDetail(i.id); });
+    l.append(sel); return l;
+  }
   addForm.addEventListener("submit", e => {
     e.preventDefault();
     const title = fTitle.value.trim().slice(0, 200), format = fFormat.value.trim().slice(0, 40);
     if (!title || !format) return;
     const genre = fGenre.value.trim().slice(0, 40), loc = fLoc.value.trim().slice(0, 80), ed = fEdition.value.trim().slice(0, 120);
-    let entry, id;
-    if (fKind.value === "Game") { entry = { k: "g", row: [title, format, ed, loc, genre, ""] }; id = "game|" + format.toLowerCase() + "|" + title.toLowerCase(); }
-    else { entry = { k: "c", row: [title, format, fKind.value, ed, "", "", genre, "", loc, ""] }; id = (fKind.value === "TV Show" ? "tv|" : "movie|") + title.toLowerCase(); }
-    entry.upc = formCode; entry.at = Date.now();
-    if (cloudOn()) cloudAdd(entry.k, entry.row); else lib.added.push(entry);
-    if (formCode) lib.upc[formCode] = id;
-    rebuildItems(); saveLib(); renderChips(); renderGenres(); updatePool(); renderOutCount();
+    const { id } = addTitle({ kind: fKind.value, title, format, edition: ed, genre }, loc, formCode);
     addForm.hidden = true; addInfo.replaceChildren();
     const f = el("div", "found"); f.append(el("p", null, `Added ${title}. It's in the reel now.`), button("Open it", "btn", () => showDetail(id)));
-    addInfo.appendChild(f); drawAside();
+    addInfo.appendChild(f);
     document.getElementById("addCode").value = ""; formCode = ""; renderAdded();
   });
   function renderAdded() {
@@ -3787,7 +3857,7 @@ const SUPABASE_TEST = {
     if (!l) { l = { id: uuid(), name, sort: 0, fresh: true }; cloud.locs.push(l); }
     return l.id;
   }
-  function cloudAdd(k, row) { const x = rowToDb(k, row, Date.now(), cloudLoc, { added: true }); cloud.rows.push(x); cloud.dirty.push(x.id); saveCloud(); }
+  function cloudAdd(k, row) { const x = rowToDb(k, row, Date.now(), cloudLoc, { added: true }); cloud.rows.push(x); cloud.dirty.push(x.id); saveCloud(); return x.id; }
   function addedHere() {
     if (!cloudOn()) return lib.added.map(a => ({ title: a.row[0], kind: a.k === "g" ? "Game · " + a.row[1] : a.row[2] + " · " + a.row[1], remove: () => {
       lib.added = lib.added.filter(y => y !== a);
@@ -3976,7 +4046,11 @@ const SUPABASE_TEST = {
     if (importNote) add(el("p", "found acctnote", importNote));
     add(el("h3", null, cloud.name), el("p", "libnote", `Signed in as ${session.email}`));
     const st = el("p", "libnote"); st.id = "acctSync"; add(st);
-    if (!items.length) add(el("p", "blurb", "Nothing in it yet. Open 📚 Library, then ➕ Add, to scan or type your first title."));
+    if (!items.length) {
+      const go = fn => () => { closeSheet(document.getElementById("accountPop")); leaveLobby(() => { openLibrary("find"); fn(); }); }, row = el("div", "trow");
+      row.append(button("Or type one in", "link", go(() => addNew(Object.assign({ title: "" }, lastAdd), ""))));
+      add(el("p", "blurb", "Nothing in it yet. Grab a few cases and point your camera at the barcodes."), button("📷 Scan your first title", "btn primary firstscan", go(startShelf)), row);
+    }
     const x = deviceExtras();
     if (x) {
       const box = el("div", "libbox"), list = [[x.notes.length, "marked title"], [x.loans.length, "loan"], [x.history.length, "past loan"], [x.codes.length, "barcode"], [x.added.length, "added title"]].filter(y => y[0]).map(([k, w]) => `${k} ${w}${k === 1 ? "" : "s"}`).join(", ");
@@ -3984,7 +4058,7 @@ const SUPABASE_TEST = {
       box.append(el("h4", null, "This device has a few things the collection doesn't"), el("p", null, list + (x.loans.length ? `. Loans: ${x.loans.map(([, v]) => `${v.title} (${v.to})`).join(", ")}` : "") + "."), row); add(box);
     }
     const r1 = el("div", "trow"); r1.append(button("🔄 Sync now", "btn", async () => { await sync(); drawAcct(); }), button("⬇️ Download as a spreadsheet", "btn", downloadAll)); add(r1);
-    const old = Date.now() - cloud.backupAt > 7 * DAY; add(el("p", "libnote" + (old ? " bad" : ""), cloud.backupAt ? `Last download from this device: ${ago(cloud.backupAt)}.${old ? " Time for a fresh copy." : ""}` : "You haven't downloaded a backup copy from this device yet."));
+    const old = Date.now() - cloud.backupAt > 7 * DAY; if (items.length) add(el("p", "libnote" + (old ? " bad" : ""), cloud.backupAt ? `Last download from this device: ${ago(cloud.backupAt)}.${old ? " Time for a fresh copy." : ""}` : "You haven't downloaded a backup copy from this device yet."));
     if (cloud.all.length > 1) {
       const box = el("div", "libbox"), row = el("div", "trow"), msg = el("p", "libnote"); box.append(el("h4", null, "Your other collections"));
       cloud.all.filter(x => x.id !== cloud.hid).forEach(x => row.append(button("Open " + x.name, "btn", async () => { say(msg, "One moment…"); try { await switchTo(x.id); } catch (e) { say(msg, e.message, true); } }))); box.append(row, msg); add(box);
@@ -4047,7 +4121,7 @@ const SUPABASE_TEST = {
   ["cloudBtn", "lobbySignin"].forEach(x => document.getElementById(x).addEventListener("click", openAccount));
   if (TEST_PAGE || /^https:/.test(SUPABASE_TEST.url)) { const a = document.getElementById("testLink"); a.hidden = false; a.href = TEST_PAGE ? "./" : "test.html"; a.textContent = TEST_PAGE ? "Back to the real app" : "Open the test page"; }
   cloudUI();
-  if (cloudReady && session && !session.dead) sync();
+  if (cloudReady && session && !session.dead) sync().then(fillGenres);
   renderOutCount();
 
   document.getElementById("appVersion").textContent = "v" + APP_VERSION;

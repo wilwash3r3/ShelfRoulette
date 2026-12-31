@@ -12,6 +12,18 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.6.5 — 2026-12-30
+
+### Added
+- A new collection starts with one big button: Scan your first title.
+- Scan my shelf adds new titles with one tap, and links the ones you already have. The camera stays open, and Undo fixes a mistake.
+- Pick or name a shelf while scanning. New titles go on it, titles with no shelf get filed there, and a title listed on another shelf only moves if you say so.
+- Genres and descriptions for new movies and shows, filled in from TMDB. Titles it isn't sure about stay blank, and you can pick a genre by hand.
+- Games can have a shelf.
+
+### Changed
+- Scanning a new title from the Library adds it with one tap. "Fix it first" opens the full form.
+
 ## 0.6.4 — 2026-12-30
 
 ### Added

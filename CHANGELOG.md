@@ -12,6 +12,18 @@ Version numbers: **0.x** while it's a household app. The middle number goes up f
 | 0.9 | Stages 4 and 5: shared tags, testing and the friends-and-family beta |
 | 1.0 | Public release |
 
+## 0.6.7 — 2026-12-31
+
+### Changed
+- Tag your shelf: Previous and Next sit right under the tag box and stay put. The tags on a title, and all your other tags, are below them.
+- The tag box finds tags you already use as you type, or makes a new one.
+- All your other tags are listed, most used first, instead of only 24.
+- Titles go in the same order as the library, ignoring "The".
+
+### Fixed
+- Previous goes back to the title you were just on, even if you marked it.
+- Marking a title no longer clears what you were typing.
+
 ## 0.6.6 — 2026-12-31
 
 ### Added

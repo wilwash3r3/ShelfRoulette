@@ -652,6 +652,16 @@
   .trow { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin: 0.4rem 0; }
   .tagger input[type=text], .tagfilter select { font: inherit; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1px solid var(--panel-edge); background: transparent; color: inherit; min-width: 0; flex: 1 1 10rem; }
   .tagfilter select option { color: #111; }
+  /* the buttons keep their place: the window hangs from the top, and everything that grows sits below them */
+  .sheet-card.tagger { margin-top: 0; }
+  .taghead { min-height: 6.6rem; display: flex; flex-direction: column; justify-content: flex-end; } .taghead .facts { margin-bottom: 0.4rem; }
+  .tagadd { position: relative; display: flex; gap: 0.45rem; margin: 0.6rem 0; } .tagger .tagadd input[type=text] { font-size: 1rem; min-height: 2.75rem; }
+  .taghits { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 0.25rem); background: #221d42; border: 1px solid var(--marquee); border-radius: 12px; overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,0.55); } .taghits[hidden] { display: none; }
+  .taghit { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 0.6rem; margin: 0; min-height: 2.75rem; padding: 0.5rem 0.8rem; border: 0; border-top: 1px solid var(--panel-edge); background: transparent; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .taghit:first-child { border-top: 0; } .taghit small { color: var(--muted); flex: none; } .taghit.new { color: var(--marquee); font-weight: 700; } .taghit.none { color: var(--muted); cursor: default; }
+  .tagnav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.6rem 0 0.9rem; } .tagnav .btn { min-height: 3rem; }
+  .taglabel { font-size: 0.92rem; margin: 0.8rem 0 0.3rem; color: var(--muted); } .tagson { min-height: 1.9rem; }
+  .tagger .tag { font-size: 0.95rem; padding: 0.3rem 0.75rem; } .tagabout .blurb { margin: 0.5rem 0; }
   .progress { color: var(--muted); font-size: 0.92rem; margin: 0 0 0.4rem; }
   .imdb { font-size: 0.92rem; }
   .link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 0.92rem; }
@@ -1055,7 +1065,7 @@ const SUPABASE_TEST = {
   function load() { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { return {}; } }
   function save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
   // Version: bump with every release and add a matching entry to CHANGELOG.md
-  const APP_VERSION = "0.6.6";
+  const APP_VERSION = "0.6.7";
   const saved = load();
   // Holidays are stored with each title in the database. A new title gets one if its name gives it away.
   const HOLIDAY_HINTS = [[/christmas|\bxmas\b|santa claus/i, "Christmas"], [/halloween/i, "Halloween"], [/thanksgiving/i, "Thanksgiving"], [/\beaster\b/i, "Easter"],
@@ -2191,14 +2201,14 @@ const SUPABASE_TEST = {
 
   // tagger: one title at a time
   const tBody = document.getElementById("tBody"), tProgress = document.getElementById("tProgress"), tOnlyNew = document.getElementById("tOnlyNew");
-  let tCurrent = null;
+  let tCurrent = null, tTrail = [], tText = "";      // tTrail: the titles you came through, so Previous really goes back
   function tagList() {
-    return items.filter(i => i.kind === mode).sort((a, b) => a.title.localeCompare(b.title));
+    return items.filter(i => i.kind === mode).sort((a, b) => byName.compare(sortName(a), sortName(b)));   // same order as the library
   }
   function isMarked(i) { const n = note(i.id); return n.s === 1 || n.s === 0; }
   function nextTarget(fromId, dir) {
     const list = tagList(); if (!list.length) return null;
-    let idx = list.findIndex(i => i.id === fromId);
+    const from = insideItems.find(i => i.id === fromId); let idx = list.findIndex(i => i.id === (from ? from.parent : fromId));
     for (let step = 0; step < list.length; step++) {
       idx = idx < 0 ? (dir > 0 ? 0 : list.length - 1) : (idx + dir + list.length) % list.length;
       const it = list[idx];
@@ -2208,7 +2218,7 @@ const SUPABASE_TEST = {
   }
   function openTagger(id) {
     tOnlyNew.checked = false;
-    tCurrent = id; renderTagger();
+    tCurrent = id; tTrail = []; tText = ""; renderTagger();
     openSheet("taggerPop");
   }
   function renderTagger() {
@@ -2219,68 +2229,65 @@ const SUPABASE_TEST = {
     if (!it || (tOnlyNew.checked && isMarked(it) && document.activeElement && !tBody.contains(document.activeElement))) {
       if (!it) { it = nextTarget(null, 1); tCurrent = it && it.id; }
     }
-    tBody.replaceChildren();
-    if (!it) { const p = document.createElement("p"); p.className = "empty"; p.textContent = `Every ${w[0]} here is marked. Untick the box above to review them again.`; tBody.appendChild(p); return; }
-    const n = note(it.id);
-    const title = document.createElement("p"); title.className = "t-title"; title.textContent = it.title;
-    const facts = document.createElement("ul"); facts.className = "facts";
-    const add = txt => { if (!txt) return; const li = document.createElement("li"); li.textContent = txt; facts.appendChild(li); };
-    add(it.formats.join(" + ")); add(it.genres.filter(g => g !== "Unsorted").join(" / ")); if (it.set) add("In: " + it.set);
-    tBody.append(title, facts);
-    if (it.desc) { const d = document.createElement("p"); d.className = "blurb"; d.textContent = it.desc; tBody.appendChild(d); }
-    if (it.kind !== "game") {
-      const a = document.createElement("a"); a.className = "imdb"; a.target = "_blank"; a.rel = "noopener";
-      a.href = "https://www.imdb.com/find/?s=tt&q=" + encodeURIComponent(it.title.replace(/\s*\((19|20)\d\d\)\s*$/, "") );
-      a.textContent = "Look it up on IMDb";
-      tBody.appendChild(a);
-    }
-    const row = document.createElement("div"); row.className = "trow";
-    const mk = (label, pressed, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn toggle"; b.textContent = label; b.setAttribute("aria-pressed", String(pressed)); b.addEventListener("click", fn); return b; };
-    row.append(
+    const el1 = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const btn = (label, cls, fn) => { const b = el1("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
+    const go = back => {
+      if (back && tTrail.length) { let id = tTrail.pop(); tCurrent = id; }
+      else { const x = nextTarget(it && it.id, back ? -1 : 1); if (!back && it) tTrail = tTrail.concat(it.id).slice(-200); tCurrent = x && x.id; }
+      tText = ""; renderTagger(); document.getElementById("taggerPop").scrollTop = 0;
+      const same = tBody.querySelector(back ? ".tprev" : ".tnext"); if (same) same.focus({ preventScroll: true });
+    };
+    if (!it) { tBody.replaceChildren(el1("p", "empty", `Every ${w[0]} here is marked. Untick the box above to review them again.`)); if (tTrail.length) tBody.append(btn("← Previous", "btn tprev", () => go(true))); return; }
+    const n = note(it.id), mine = n.t || [], facts = el1("ul", "facts");
+    [it.formats.join(" + "), it.genres.filter(g => g !== "Unsorted").join(" / "), it.set ? "In: " + it.set : ""].filter(Boolean).forEach(x => facts.append(el1("li", null, x)));
+    const mk = (label, pressed, fn) => { const b = btn(label, "btn toggle", fn); b.setAttribute("aria-pressed", String(pressed)); return b; };
+    const marks = el1("div", "trow"); marks.append(
       mk(it.kind === "game" ? "Played it" : "Seen it", n.s === 1, () => setNote(it.id, { s: n.s === 1 ? null : 1 })),
       mk(it.kind === "game" ? "Haven't played" : "Haven't seen it", n.s === 0, () => setNote(it.id, { s: n.s === 0 ? null : 0 })),
-      mk("Nostalgic", !!n.n, () => setNote(it.id, { n: !n.n }))
-    );
-    tBody.appendChild(row);
-    const tagsEl = document.createElement("div"); tagsEl.className = "tags";
-    (n.t || []).forEach(tg => {
-      const s = document.createElement("span"); s.className = "tag"; s.textContent = tg;
-      const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Remove tag " + tg);
-      x.addEventListener("click", () => setNote(it.id, { t: note(it.id).t.filter(v => v !== tg) }));
-      s.appendChild(x); tagsEl.appendChild(s);
-    });
-    tBody.appendChild(tagsEl);
-    const form = document.createElement("div"); form.className = "trow";
-    const input = document.createElement("input"); input.type = "text"; input.placeholder = "Add tags, separated by commas"; input.setAttribute("aria-label", "Add tags");
-    const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "btn"; addBtn.textContent = "Add";
-    const addTags = () => {
-      const fresh = input.value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-      if (!fresh.length) return;
-      const merged = [...new Set([...(note(it.id).t || []), ...fresh])];
-      setNote(it.id, { t: merged });
-      const again = tBody.querySelector('input[type=text]'); if (again) again.focus();
+      mk("Nostalgic", !!n.n, () => setNote(it.id, { n: !n.n })));
+    // every tag you've used, the most used first
+    const uses = new Map(); Object.values(notes).forEach(v => (v.t || []).forEach(x => uses.set(x, (uses.get(x) || 0) + 1)));
+    const others = [...uses.keys()].filter(x => !mine.includes(x)).sort((a, b) => uses.get(b) - uses.get(a) || a.localeCompare(b));
+    // adding a tag leaves the buttons and the page exactly where they were
+    const put = (tags, stay) => {
+      const fresh = tags.map(x => x.trim().toLowerCase().slice(0, 60)).filter(x => x && !(note(it.id).t || []).includes(x)), pop = document.getElementById("taggerPop"), at = pop.scrollTop;
+      if (stay) tText = ""; if (fresh.length) setNote(it.id, { t: [...new Set([...(note(it.id).t || []), ...fresh])] }); else renderTagger();
+      pop.scrollTop = at; if (stay) { const again = tBody.querySelector("input[type=text]"); if (again) again.focus({ preventScroll: true }); }
     };
-    addBtn.addEventListener("click", addTags);
-    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addTags(); } });
-    form.append(input, addBtn); tBody.appendChild(form);
-    const sugg = allTags().filter(x => !(n.t || []).includes(x));
-    if (sugg.length) {
-      const sg = document.createElement("div"); sg.className = "tags";
-      sugg.slice(0, 24).forEach(x => {
-        const b = document.createElement("button"); b.type = "button"; b.className = "tag suggest"; b.textContent = "+ " + x;
-        b.addEventListener("click", () => setNote(it.id, { t: [...(note(it.id).t || []), x] }));
-        sg.appendChild(b);
-      });
-      tBody.appendChild(sg);
+    // type to find a tag you already use, or make a new one
+    const form = el1("form", "tagadd"), input = el1("input"), hits = el1("div", "taghits"), addB = el1("button", "btn", "Add"); addB.type = "submit";
+    input.type = "text"; input.placeholder = "Find or add a tag"; input.autocomplete = "off"; input.setAttribute("autocapitalize", "none"); input.setAttribute("aria-label", "Find or add a tag"); input.value = tText; hits.hidden = true;
+    const typed = () => { const parts = input.value.split(","); return parts[parts.length - 1].trim().toLowerCase(); }, before = () => input.value.split(",").slice(0, -1);
+    const look = () => {
+      tText = input.value; const q = typed();
+      if (!q) { hits.hidden = true; hits.replaceChildren(); return; }
+      const found = others.filter(x => x.includes(q)).sort((a, b) => b.startsWith(q) - a.startsWith(q)).slice(0, 6), rows = found.map(x => { const b = btn(x, "taghit", () => put([...before(), x], true)); b.append(el1("small", null, `on ${uses.get(x)}`)); return b; });
+      if (mine.includes(q)) rows.push(el1("p", "taghit none", `“${q}” is already on this one`));
+      else if (!found.includes(q)) rows.push(btn(`＋ New tag “${q}”`, "taghit new", () => put([...before(), q], true)));
+      hits.replaceChildren(...rows); hits.hidden = false;
+    };
+    input.addEventListener("input", look);
+    input.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !hits.hidden) { e.preventDefault(); e.stopPropagation(); hits.hidden = true; }
+      if (e.key === "ArrowDown" && !hits.hidden) { const f = hits.querySelector("button"); if (f) { e.preventDefault(); f.focus(); } }
+    });
+    form.addEventListener("submit", e => { e.preventDefault(); put(input.value.split(","), true); });
+    form.addEventListener("focusout", e => { if (!form.contains(e.relatedTarget)) setTimeout(() => { if (!form.contains(document.activeElement)) hits.hidden = true; }, 200); });
+    form.append(input, addB, hits);
+    const nav = el1("div", "tagnav"); nav.append(btn("← Previous", "btn tprev", () => go(true)), btn("Next →", "btn primary tnext", () => go(false)));
+    const on = el1("div", "tags tagson");
+    if (mine.length) mine.forEach(tg => { const c = el1("span", "tag", tg), x = btn("×", "", () => setNote(it.id, { t: note(it.id).t.filter(v => v !== tg) })); x.setAttribute("aria-label", "Remove tag " + tg); c.append(x); on.append(c); });
+    else on.append(el1("span", "libnote", "No tags yet."));
+    const about = el1("div", "tagabout"); if (it.desc) about.append(el1("p", "blurb", it.desc));
+    if (it.kind !== "game") { const a = el1("a", "imdb", "Look it up on IMDb"); a.target = "_blank"; a.rel = "noopener"; a.href = "https://www.imdb.com/find/?s=tt&q=" + encodeURIComponent(it.title.replace(/\s*\((19|20)\d\d\)\s*$/, "")); about.append(a); }
+    const head = el1("div", "taghead"); head.append(el1("p", "t-title", it.title), facts);
+    tBody.replaceChildren(head, marks, form, nav, el1("h3", "taglabel", "On this one"), on, about);
+    if (others.length) {
+      const all = el1("div", "tags tagsall"); others.forEach(x => { const b = btn("+ " + x, "tag suggest", () => put([x], false)); all.append(b); });
+      tBody.append(el1("h3", "taglabel", "Your other tags, most used first"), all);
     }
-    const nav = document.createElement("div"); nav.className = "trow";
-    const prev = document.createElement("button"); prev.type = "button"; prev.className = "btn"; prev.textContent = "Previous";
-    prev.addEventListener("click", () => { const x = nextTarget(it.id, -1); tCurrent = x && x.id; renderTagger(); });
-    const next = document.createElement("button"); next.type = "button"; next.className = "btn"; next.textContent = "Next";
-    next.addEventListener("click", () => { const x = nextTarget(it.id, 1); tCurrent = x && x.id; renderTagger(); });
-    nav.append(prev, next); tBody.appendChild(nav);
   }
-  tOnlyNew.addEventListener("change", () => { const x = nextTarget(tCurrent, 1) || null; if (tOnlyNew.checked) { tCurrent = x && x.id; } renderTagger(); });
+  tOnlyNew.addEventListener("change", () => { tTrail = []; tText = ""; const x = nextTarget(tCurrent, 1) || null; if (tOnlyNew.checked) { tCurrent = x && x.id; } renderTagger(); });
 
   // Sync your notes to your private space in this artifact, so they follow you between devices
   let dbDoc = null, syncTimer = 0, syncing = false, syncAgain = false;
@@ -2920,7 +2927,7 @@ const SUPABASE_TEST = {
   });
   gearBtn.addEventListener("click", () => openSheet("settingsPop"));
   document.getElementById("lobbyGear").addEventListener("click", () => openSheet("settingsPop"));
-  document.getElementById("toTagger").addEventListener("click", () => { renderTagger(); openSheet("taggerPop"); });
+  document.getElementById("toTagger").addEventListener("click", () => { tTrail = []; tText = ""; renderTagger(); openSheet("taggerPop"); });
   document.addEventListener("keydown", e => {
     const s = openSheetEl(); if (!s || !safeAsk.hidden) return;
     if (e.key === "Escape") { e.stopImmediatePropagation(); closeSheet(s); return; }
